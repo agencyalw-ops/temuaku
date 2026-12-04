@@ -1,36 +1,36 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Temuaku.com
 
-## Getting Started
+Prototipe frontend multipage untuk memilih dan menyunting undangan pernikahan digital. Dibangun dengan Next.js App Router, JSX, Tailwind CSS, Motion, dan Lucide.
 
-First, run the development server:
+## Menjalankan proyek
 
-```bash
+Gunakan Node.js 20.9 atau lebih baru.
+
+```sh
+npm ci
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Buka http://localhost:3000. Untuk menjalankan build produksi secara lokal, gunakan `npm run build` lalu `npm start`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Halaman
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Rute | Isi |
+| --- | --- |
+| `/` | Landing page dan coverflow 3D dengan tujuh desain. |
+| `/template` | Katalog dengan pencarian, filter, pengurutan harga demo, dan favorit. |
+| `/template/[slug]` | Detail desain dan tautan untuk menggunakannya. |
+| `/template/[slug]/preview` | Pratinjau dengan sampul, rincian acara, dan galeri. |
+| `/dashboard` | Daftar undangan aktif, draf, dan arsip demo. |
+| `/editor/[slug]` | Editor dengan preview sampul secara langsung. |
+| `/tentang`, `/privasi`, `/syarat` | Informasi Temuaku dan penggunaan demo. |
 
-## Learn More
+Navigasikan coverflow dengan panah, slider tujuh posisi, klik kartu samping, tombol panah pada keyboard, atau geser layar. Harga, undangan contoh, dan status aktif bersifat demo. Editor dan favorit menggunakan penyimpanan browser. Tautan dengan parameter `draft` memerlukan draf yang tersimpan di browser yang sama. Untuk mencoba editor tanpa menyiapkan berkas sendiri, gunakan **Pakai gambar dummy** pada sampul dan galeri, lalu pilih **Nada senja (demo)** di bagian Musik.
 
-To learn more about Next.js, take a look at the following resources:
+## Struktur dan aset
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- `src/app/` berisi rute App Router dan CSS.
+- `src/components/` berisi komponen halaman, coverflow, katalog, dashboard, editor, dan pratinjau.
+- `src/lib/templates.js` berisi tujuh template demo.
+- `public/images/wedding-placeholder.webp` adalah ilustrasi dummy lokal berasio 16:6 untuk hero, sampul demo, dan galeri. `public/audio/ambient-demo.wav` berisi audio sintetis berdurasi lima detik untuk pratinjau.
+- Thumbnail undangan dirender oleh `InvitationCard` dari data dan gaya tiap desain. Font Anton, Playfair Display, dan Plus Jakarta Sans dimuat dari paket lokal melalui `next/font`.
