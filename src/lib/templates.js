@@ -1,54 +1,60 @@
-export const categories = ["Semua", "Modern", "Classic", "Minimalist", "Botanical", "Traditional"];
+// Display helpers for catalog templates. Template data always comes from the backend (lib/catalog.js); the motif only
+// picks one of the approved CSS colorways for placeholders and is derived from the slug so it is stable.
+const motifs = ["ivory", "green", "sunset", "pink", "ocean", "gold", "midnight"];
+// Sample names shown on design cards, the same sample data the backend uses for demo previews.
+export const sampleCouple = ["Aditya", "Anindya"];
 
-export const templates = [
-  {
-    slug: "ivory-vow", name: "Ivory Vow", occasion: "Wedding", category: "Minimalist", price: 99000,
-    couple: ["Aditya", "Anindya"], date: "2026-12-20", motif: "ivory",
-    description: "Palet krem hangat dan garis lengkung tipis membingkai nama kalian dengan sederhana. Cocok untuk perayaan intim dengan nuansa klasik.",
-  },
-  {
-    slug: "green-letters", name: "Green Letters", occasion: "Wedding", category: "Botanical", price: 129000,
-    couple: ["Bima", "Sinta"], date: "2027-01-15", motif: "green",
-    description: "Hijau daun dan tipografi serif bernuansa surat pribadi. Dirancang untuk pernikahan yang dekat dengan alam.",
-  },
-  {
-    slug: "sunset-terracotta", name: "Sunset Terracotta", occasion: "Wedding", category: "Modern", price: 129000,
-    couple: ["Raka", "Naila"], date: "2027-02-28", motif: "sunset",
-    description: "Lapisan terakota dan warna matahari terbenam memberi sentuhan hangat pada undangan dengan komposisi modern.",
-  },
-  {
-    slug: "pink-promise", name: "Pink Promise", occasion: "Engagement", category: "Classic", price: 109000,
-    couple: ["Arga", "Dewi"], date: "2027-03-06", motif: "pink",
-    description: "Rona mawar lembut dan detail halus untuk merayakan janji kecil yang berarti besar.",
-  },
-  {
-    slug: "ocean-stories", name: "Ocean Stories", occasion: "Engagement", category: "Modern", price: 129000,
-    couple: ["Fajar", "Dinda"], date: "2027-03-10", motif: "ocean",
-    description: "Nuansa teal dan garis organik menghadirkan kesan tenang, terinspirasi dari ritme ombak di tepi laut.",
-  },
-  {
-    slug: "golden-hour", name: "Golden Hour", occasion: "Celebration", category: "Traditional", price: 149000,
-    couple: ["Bayu", "Nara"], date: "2027-04-24", motif: "gold",
-    description: "Warna madu dan detail simetris yang mengingatkan pada cahaya sore, untuk perayaan yang hangat dan meriah.",
-  },
-  {
-    slug: "midnight-tales", name: "Midnight Tales", occasion: "Celebration", category: "Classic", price: 139000,
-    couple: ["Yuda", "Maya"], date: "2027-05-08", motif: "midnight",
-    description: "Biru malam dan aksen gading memberi suasana elegan untuk resepsi selepas matahari terbenam.",
-  },
+export function motifFor(slug = "") {
+  let hash = 0;
+  for (const char of slug) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  return motifs[hash % motifs.length];
+}
+
+export const sortOptions = [
+  { value: "newest", label: "Terbaru" },
+  { value: "name", label: "Nama A–Z" },
+  { value: "price_asc", label: "Harga terendah" },
+  { value: "price_desc", label: "Harga tertinggi" },
 ];
 
-const priceFormatter = new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 });
-const dateFormatter = new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+// Backend catalog item → card shape used by the approved components.
+export function toTemplateCard(item) {
+  return {
+    id: item.id, slug: item.slug, name: item.name, description: item.description ?? "",
+    category: item.category?.name ?? "", categorySlug: item.category?.slug ?? "", occasion: item.category?.name || "Wedding",
+    price: item.startingPrice ?? null, thumbnailUrl: item.thumbnailUrl ?? null,
+    couple: sampleCouple, date: null, motif: motifFor(item.slug),
+  };
+}
 
+const priceFormatter = new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 });
+const dateFormatter = new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Jakarta" });
+const dateTimeFormatter = new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Jakarta" });
+
+// Money arrives as a decimal string ("99000"); BigInt keeps it exact.
 export function formatPrice(price) {
-  return priceFormatter.format(price);
+  if (price === null || price === undefined || price === "") return "Harga belum tersedia";
+  try {
+    return priceFormatter.format(BigInt(price));
+  } catch {
+    return priceFormatter.format(Number(price));
+  }
 }
 
 export function formatDate(date) {
-  return date ? dateFormatter.format(new Date(`${date}T00:00:00Z`)) : "Tanggal menyusul";
+  if (!date) return "Tanggal menyusul";
+  const value = new Date(/^\d{4}-\d{2}-\d{2}$/.test(date) ? `${date}T00:00:00+07:00` : date);
+  return Number.isNaN(value.getTime()) ? "Tanggal menyusul" : dateFormatter.format(value);
 }
 
-export function findTemplate(slug) {
-  return templates.find((template) => template.slug === slug);
+export function formatDateTime(value) {
+  if (!value) return "-";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "-" : dateTimeFormatter.format(date) + " WIB";
+}
+
+export function formatBytes(bytes) {
+  const value = Number(bytes);
+  if (!Number.isFinite(value)) return "-";
+  return value >= 1024 * 1024 ? `${Math.round(value / 104857.6) / 10} MB` : `${Math.ceil(value / 1024)} KB`;
 }

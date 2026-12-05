@@ -1,0 +1,50 @@
+// Server-side catalog reads (User Backend PRD §05/§17). Results are cached for a few minutes per server instance.
+// Failures throw, so an outage is never cached and never replaced by mock data: callers show an "unavailable" state.
+import { cacheLife } from "next/cache";
+import { apiUrl } from "./config";
+
+export class CatalogUnavailable extends Error {}
+
+async function read(path) {
+  if (!apiUrl) throw new CatalogUnavailable("NEXT_PUBLIC_API_URL belum diatur.");
+  let response;
+  try {
+    response = await fetch(apiUrl + "/api/catalog/" + path, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(8000) });
+  } catch {
+    throw new CatalogUnavailable("Katalog tidak dapat dihubungi.");
+  }
+  if (response.status === 404) return null;
+  if (!response.ok) throw new CatalogUnavailable("Katalog sedang tidak tersedia.");
+  return response.json();
+}
+
+export async function getCollection() {
+  "use cache";
+  cacheLife("minutes");
+  return (await read("collection")).data;
+}
+
+export async function getCategories() {
+  "use cache";
+  cacheLife("minutes");
+  return (await read("categories")).data;
+}
+
+// params: { page, limit, search, category, sort } (already validated by the caller).
+export async function getTemplates(params) {
+  "use cache";
+  cacheLife("minutes");
+  const query = new URLSearchParams(Object.entries(params).filter(([, value]) => value !== undefined && value !== ""));
+  return read("templates?" + query);
+}
+
+export async function getTemplate(slug) {
+  "use cache";
+  cacheLife("minutes");
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || slug.length > 120) return null;
+  return (await read("templates/" + slug))?.data ?? null;
+}
+
+export function demoPreviewUrl(slug) {
+  return apiUrl + "/api/catalog/templates/" + encodeURIComponent(slug) + "/preview";
+}

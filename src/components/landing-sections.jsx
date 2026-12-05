@@ -1,8 +1,11 @@
 import Image from "next/image";
 import Link from "next/link";
+import { connection } from "next/server";
+import { Suspense } from "react";
 import { Globe2, LayoutTemplate, PenLine } from "lucide-react";
+import { getCollection } from "@/lib/catalog";
 import { DEMO_WEDDING_IMAGE } from "@/lib/demo-assets";
-import { templates } from "@/lib/templates";
+import { toTemplateCard } from "@/lib/templates";
 import { CoverflowGallery } from "./coverflow-gallery";
 import { HeroMotion, Reveal } from "./editorial-motion";
 import { Wordmark } from "./site-navigation";
@@ -52,10 +55,28 @@ export function CollectionSection({ id = "collection", showSample = false }) {
           <h2 id={`${id}-title`} className="display">The Collection.</h2>
           <p>Volume 01 — Wedding invitations</p>
         </div>
-        <CoverflowGallery templates={templates} showSample={showSample} />
+        <Suspense fallback={<p className="collection-status" role="status">Memuat koleksi…</p>}>
+          <CollectionGallery showSample={showSample} />
+        </Suspense>
       </div>
     </section>
   );
+}
+
+// The seven-slide collection curated in the admin app. Never padded with mock items: if it is not available the
+// section says so.
+async function CollectionGallery({ showSample }) {
+  await connection();
+  let collection;
+  try {
+    collection = await getCollection();
+  } catch {
+    return <p className="collection-status" role="status">Koleksi sedang tidak tersedia. Silakan lihat <Link href="/template">katalog template</Link>.</p>;
+  }
+  if (!collection?.available || !collection.items?.length) {
+    return <p className="collection-status" role="status">Koleksi pilihan sedang disiapkan. Silakan lihat <Link href="/template">katalog template</Link>.</p>;
+  }
+  return <CoverflowGallery templates={collection.items.map(toTemplateCard)} showSample={showSample} />;
 }
 
 export function EmotionalStatement() {

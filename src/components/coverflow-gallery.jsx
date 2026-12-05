@@ -14,7 +14,7 @@ function CoverflowControls({ index, total, template, goTo, move }) {
         </button>
         <input
           className="coverflow-range" type="range" min="0" max={total - 1} step="1" value={index}
-          style={{ "--range-progress": `${index / (total - 1) * 100}%` }}
+          style={{ "--range-progress": `${total > 1 ? index / (total - 1) * 100 : 100}%` }}
           aria-label="Pilih slide koleksi" aria-valuetext={`${index + 1} dari ${total}: ${template.name}`}
           onChange={(event) => goTo(Number(event.target.value))}
         />

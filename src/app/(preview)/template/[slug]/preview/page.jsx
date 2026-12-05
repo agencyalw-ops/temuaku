@@ -1,19 +1,18 @@
+import Link from "next/link";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
-import { InvitationPreview } from "@/components/invitation-preview";
-import { findTemplate, templates } from "@/lib/templates";
+import { connection } from "next/server";
+import { TemplateDemoPreview } from "@/components/invitation-preview";
+import { demoPreviewUrl, getTemplate } from "@/lib/catalog";
+import { toTemplateCard } from "@/lib/templates";
 
-export const metadata = { title: "Pratinjau Undangan" };
-
-export function generateStaticParams() {
-  return templates.map(({ slug }) => ({ slug }));
-}
+export const metadata = { title: "Pratinjau Template" };
 
 export default function PreviewPage({ params }) {
   return (
     <Suspense fallback={
       <main className="shell text-page">
-        <h1 className="serif-heading">Pratinjau Undangan</h1>
+        <h1 className="serif-heading">Pratinjau Template</h1>
         <p role="status">Menyiapkan pratinjau…</p>
       </main>
     }>
@@ -23,7 +22,20 @@ export default function PreviewPage({ params }) {
 }
 
 async function PreviewContent({ params }) {
-  const template = findTemplate((await params).slug);
-  if (!template) notFound();
-  return <InvitationPreview template={template} />;
+  await connection();
+  const { slug } = await params;
+  let detail;
+  try {
+    detail = await getTemplate(slug);
+  } catch {
+    return (
+      <main className="shell text-page">
+        <h1 className="serif-heading">Pratinjau Template</h1>
+        <p role="status">Pratinjau sedang tidak tersedia. Coba lagi beberapa saat lagi.</p>
+        <Link className="button button--outline" href="/template">Kembali ke katalog</Link>
+      </main>
+    );
+  }
+  if (!detail) notFound();
+  return <TemplateDemoPreview template={toTemplateCard(detail)} src={demoPreviewUrl(detail.slug)} />;
 }

@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "./catalog.css";
 @import "./studio.css";
+@import "./account.css";
 
 :root {
   --warm-green: #788b68;

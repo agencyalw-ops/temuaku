@@ -2,90 +2,308 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
-import { ArrowLeft, CalendarDays, Eye, Heart, Images, MessageSquare, Music, PenLine, RotateCcw, Save, Settings, Upload, X } from "lucide-react";
-import { useState } from "react";
-import { DEMO_AUDIO, DEMO_WEDDING_IMAGE } from "@/lib/demo-assets";
-import { startingDraft, useDrafts } from "@/lib/drafts";
-import { InvitationCard } from "./invitation-card";
+import { ArrowLeft, Eye, Globe2, Images, LayoutTemplate, PenLine, RefreshCw, RotateCcw, Save, Upload, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { ApiError, apiFetch, errorMessage, newIdempotencyKey, useApi } from "@/lib/api";
+import { formatBytes, formatDateTime } from "@/lib/templates";
+import { useSession } from "@/lib/supabase";
+import { musicTypes, photoTypes, uploadToSignedUrl } from "@/lib/upload";
+import { SignInRequired } from "./account";
+import { VerificationNotice } from "./checkout";
+import { ShareButton } from "./share-button";
 
-const sections = [
-  { id: "couple", label: "Mempelai", icon: Heart },
-  { id: "event", label: "Tanggal & Lokasi", mobileLabel: "Tanggal", icon: CalendarDays },
-  { id: "gallery", label: "Galeri", icon: Images },
-  { id: "music", label: "Musik", icon: Music },
-  { id: "message", label: "Ucapan", icon: MessageSquare },
-  { id: "settings", label: "Pengaturan", icon: Settings },
+const groups = [
+  { id: "content", label: "Isian", icon: PenLine },
+  { id: "media", label: "Foto & Musik", mobileLabel: "Media", icon: Images },
+  { id: "sections", label: "Bagian", icon: LayoutTemplate },
+  { id: "publish", label: "Terbitkan", icon: Globe2 },
 ];
+const mediaFieldTypes = ["image", "images", "audio"];
+const sectionLabels = { opening: "Pembuka", cover: "Sampul", couple: "Mempelai", event: "Acara", gallery: "Galeri", music: "Musik", story: "Cerita", closing: "Penutup", maps: "Peta", countdown: "Hitung mundur" };
 
-async function resizePhoto(file) {
-  if (!file.type.startsWith("image/") || file.size > 5 * 1024 * 1024) {
-    throw new Error("Pilih file gambar dengan ukuran maksimal 5 MB.");
-  }
-  const image = await createImageBitmap(file);
-  try {
-    const factor = Math.min(1, 1000 / Math.max(image.width, image.height));
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.max(1, Math.round(image.width * factor));
-    canvas.height = Math.max(1, Math.round(image.height * factor));
-    canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
-    return canvas.toDataURL("image/webp", 0.75);
-  } finally {
-    image.close();
-  }
+const without = (object, key) => Object.fromEntries(Object.entries(object).filter(([name]) => name !== key));
+const prettify = (key) => key.replace(/[_-]+/g, " ").replace(/^\w/, (letter) => letter.toUpperCase());
+const labelOf = (field) => (field.label && field.label !== field.key ? field.label : prettify(field.key));
+const jakartaOffset = 7 * 3600 * 1000;
+function toLocalInput(value) {
+  const time = Date.parse(value ?? "");
+  return Number.isFinite(time) ? new Date(time + jakartaOffset).toISOString().slice(0, 16) : "";
+}
+function locationParts(value) {
+  if (!value) return { venue: "", address: "" };
+  if (typeof value === "string") return { venue: value, address: "" };
+  return { venue: value.venue ?? value.label ?? "", address: value.address ?? "" };
 }
 
-function PhotoUpload({ label, images, max, onAdd, onRemove, onUseDemo }) {
+function MediaThumb({ item, onRemove, disabled }) {
+  return (
+    <li>
+      {item.type === "PHOTO"
+        ? (item.url ? <Image src={item.url} alt="Foto undangan" width={88} height={88} unoptimized /> : <span className="upload-placeholder">Foto</span>)
+        : <audio controls preload="none" src={item.url ?? undefined} aria-label="Musik undangan" />}
+      <button type="button" className="icon-button" aria-label="Hapus media" disabled={disabled} onClick={() => onRemove(item)}><X size={16} /></button>
+    </li>
+  );
+}
+
+function MediaField({ field, ids, mediaById, upload, onUpload, onRetry, onRemove, disabled, limits, error }) {
+  const isAudio = field.type === "audio";
+  const max = field.type === "images" ? Math.min(field.maxItems ?? limits.maxPhotos, limits.maxPhotos) : 1;
+  const photosLeft = limits.maxPhotos - limits.photosUsed;
+  const canAdd = field.type === "images" ? ids.length < max && photosLeft > 0 : true;
+  const accept = (isAudio ? musicTypes : photoTypes).join(",");
+  const current = ids.map((id) => mediaById.get(id) ?? { id, type: isAudio ? "MUSIC" : "PHOTO" });
   return (
     <div className="photo-field">
-      <span>{label}</span>
-      {images.length > 0 && (
-        <ul className="upload-list">
-          {images.map((src, index) => (
-            <li key={index}>
-              <Image src={src} alt={src === DEMO_WEDDING_IMAGE.src ? DEMO_WEDDING_IMAGE.alt : `Foto ${index + 1}`} width={88} height={88} unoptimized />
-              <button type="button" className="icon-button" aria-label={`Hapus foto ${index + 1}`} onClick={() => onRemove(index)}><X size={16} /></button>
-            </li>
-          ))}
-        </ul>
+      <span>{labelOf(field)}{field.required && " *"}</span>
+      {current.length > 0 && <ul className="upload-list">{current.map((item) => <MediaThumb key={item.id} item={item} onRemove={onRemove} disabled={disabled} />)}</ul>}
+      {upload && (
+        <div className="upload-progress" role="status">
+          {upload.status === "failed" ? <>
+            <span className="field-error">{upload.message}</span>
+            <button type="button" className="text-link" onClick={onRetry}>Coba lagi</button>
+          </> : <>
+            <progress max={100} value={upload.progress} aria-label={`Mengunggah ${upload.name}`} />
+            <span>{upload.status === "verifying" ? "Memverifikasi file…" : `Mengunggah ${upload.progress}%`}</span>
+          </>}
+        </div>
       )}
-      {images.length < max && <>
+      {canAdd && !upload && (
         <label className="upload-box">
           <Upload size={23} aria-hidden="true" />
-          <span>Pilih foto</span>
-          <small>JPG, PNG, atau WebP · maks. 5 MB per foto</small>
-          <input type="file" accept="image/jpeg,image/png,image/webp" multiple={max > 1} onChange={(event) => {
-            const files = Array.from(event.target.files);
+          <span>{current.length && field.type !== "images" ? "Ganti file" : isAudio ? "Pilih musik" : "Pilih foto"}</span>
+          <small>{isAudio ? `MP3, M4A, atau OGG · maks. ${formatBytes(limits.maxMusicBytes)}` : `JPG, PNG, atau WebP · sisa kuota ${photosLeft} foto`}</small>
+          <input type="file" accept={accept} disabled={disabled} onChange={(event) => {
+            const file = event.target.files?.[0];
             event.target.value = "";
-            if (files.length) onAdd(files);
+            if (file) onUpload(field, file);
           }} />
         </label>
-        {!images.includes(DEMO_WEDDING_IMAGE.src) && (
-          <button type="button" className="button button--outline" onClick={onUseDemo}>Pakai gambar dummy</button>
-        )}
-      </>}
+      )}
+      {field.type === "images" && !canAdd && <small className="field-hint">Batas foto paket sudah tercapai ({limits.maxPhotos} foto).</small>}
+      {error && <span className="field-error">{error}</span>}
     </div>
   );
 }
 
-export function InvitationEditor({ template }) {
-  const query = useSearchParams();
-  const draftId = query.get("draft");
-  const [drafts, update] = useDrafts();
-  const saved = drafts.find((draft) => draft.id === draftId && draft.template === template.slug);
-  const [changes, setChanges] = useState({});
-  const [section, setSection] = useState("couple");
+export function InvitationEditor({ invitationId }) {
+  const { status, session } = useSession();
+  const editor = useApi(`invitations/${invitationId}/editor`);
+  const mediaList = useApi(`invitations/${invitationId}/media`);
+  const [server, setServer] = useState(null);
+  const [draft, setDraft] = useState(null);
+  const [group, setGroup] = useState("content");
   const [mobileView, setMobileView] = useState("edit");
   const [notice, setNotice] = useState("");
-  const [processing, setProcessing] = useState(false);
-  const draft = { ...(saved ?? startingDraft(template)), ...changes };
-  const music = draft.music === DEMO_AUDIO.id ? DEMO_AUDIO.id : "";
-  const previewUrl = `/template/${template.slug}/preview`;
-  const currentSection = sections.find(({ id }) => id === section);
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [stale, setStale] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [uploads, setUploads] = useState({});
+  const [preview, setPreview] = useState({ url: null, revision: null, error: null });
+  const [published, setPublished] = useState(null);
+  const [lastError, setLastError] = useState(null);
+  const [publishKey, setPublishKey] = useState(null);
 
-  function patch(next) {
-    setChanges((current) => ({ ...current, ...next }));
+  // Server state wins whenever a fresh editor payload arrives (initial load, reload after a conflict).
+  const state = server ?? editor.data;
+  const values = draft?.values ?? state?.values ?? {};
+  const prefs = draft?.prefs ?? state?.sectionPreferences ?? {};
+  const dirty = draft !== null;
+  const mediaById = new Map((mediaList.data ?? state?.media ?? []).map((item) => [item.id, item]));
+  const revision = state?.revision;
+
+  useEffect(() => {
+    if (!dirty) return undefined;
+    const warn = (event) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+
+  // Signed preview link for the saved revision (refreshed after each save).
+  useEffect(() => {
+    if (revision === undefined || !state?.actions.preview.allowed) return undefined;
+    const controller = new AbortController();
+    apiFetch(`invitations/${invitationId}/preview`, { signal: controller.signal }).then(
+      ({ data }) => setPreview({ url: data.url, revision, error: null }),
+      (error) => { if (error?.name !== "AbortError") setPreview({ url: null, revision, error }); },
+    );
+    return () => controller.abort();
+  }, [invitationId, revision, state?.actions.preview.allowed]);
+
+  if (status !== "signed-in" && status !== "loading") return <SignInRequired />;
+  if (editor.error && !state) {
+    return (
+      <main className="shell text-page">
+        <h1 className="serif-heading">Edit Undangan</h1>
+        <p role="alert">{errorMessage(editor.error)}</p>
+        <div className="detail-actions">
+          <button type="button" className="button button--outline" onClick={editor.reload}>Coba lagi</button>
+          <Link className="button button--forest" href="/dashboard">Dashboard</Link>
+        </div>
+      </main>
+    );
+  }
+  if (!state) return <main className="shell text-page"><h1 className="serif-heading">Edit Undangan</h1><p role="status">Menyiapkan editor…</p></main>;
+
+  const editable = state.actions.edit.allowed;
+  const mediaEditable = state.actions.uploadMedia.allowed;
+  const contentFields = state.fields.filter((field) => !mediaFieldTypes.includes(field.type));
+  const mediaFields = state.fields.filter((field) => mediaFieldTypes.includes(field.type));
+  const currentGroup = groups.find(({ id }) => id === group);
+
+  function change(next) {
+    setDraft({ values: { ...values, ...(next.values ?? {}) }, prefs: { ...prefs, ...(next.prefs ?? {}) } });
     setNotice("");
+  }
+
+  function setValue(key, value) {
+    change({ values: { [key]: value } });
+    setFieldErrors((current) => without(current, `personalization.${key}`));
+  }
+
+  function applyServer(next) {
+    setServer(next);
+    setDraft(null);
+    setStale(false);
+  }
+
+  async function reloadLatest() {
+    setBusy(true);
+    try {
+      const { data } = await apiFetch(`invitations/${invitationId}/editor`);
+      applyServer(data);
+      setFieldErrors({});
+      mediaList.reload();
+      setNotice("Versi terbaru dimuat.");
+    } catch (error) {
+      setNotice(errorMessage(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function handleError(error) {
+    setLastError(error);
+    if (error instanceof ApiError && error.code === "STALE_REVISION") {
+      setStale(true);
+      setNotice(error.message);
+      return;
+    }
+    if (error instanceof ApiError && error.fields) setFieldErrors(error.fields);
+    setNotice(errorMessage(error));
+  }
+
+  // Saves the whole personalization at the expected revision. Returns the new editor state or null.
+  async function save(nextValues = values, nextPrefs = prefs, atRevision = revision) {
+    setBusy(true);
+    setLastError(null);
+    try {
+      const { data } = await apiFetch(`invitations/${invitationId}/content`, { method: "PATCH",
+        body: { revision: atRevision, personalization: nextValues, sectionPreferences: nextPrefs } });
+      applyServer(data);
+      setFieldErrors({});
+      setNotice("Perubahan tersimpan.");
+      return data;
+    } catch (error) {
+      handleError(error);
+      return null;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function ensureSaved() {
+    if (!dirty) return state;
+    return save();
+  }
+
+  async function startUpload(field, file) {
+    const isAudio = field.type === "audio";
+    if (!(isAudio ? musicTypes : photoTypes).includes(file.type)) {
+      setFieldErrors({ [`personalization.${field.key}`]: isAudio ? "Gunakan file MP3, M4A, atau OGG." : "Gunakan foto JPG, PNG, atau WebP." });
+      return;
+    }
+    if (isAudio && file.size > Number(state.limits.maxMusicBytes)) {
+      setFieldErrors({ [`personalization.${field.key}`]: `Ukuran musik maksimal ${formatBytes(state.limits.maxMusicBytes)}.` });
+      return;
+    }
+    const base = await ensureSaved();
+    if (!base) return;
+    const replaceMediaId = field.type === "images" ? undefined : (typeof base.values[field.key] === "string" ? base.values[field.key] : undefined);
+    const set = (patch) => setUploads((current) => ({ ...current, [field.key]: { ...current[field.key], ...patch } }));
+    set({ name: file.name, file, field, progress: 0, status: "uploading", message: "" });
+    let sessionId = null;
+    try {
+      const { data: session } = await apiFetch(`invitations/${invitationId}/media/upload-session`, { method: "POST",
+        body: { slotKey: field.key, mimeType: file.type, size: file.size, ...(replaceMediaId && { replaceMediaId }) } });
+      sessionId = session.sessionId;
+      await uploadToSignedUrl(session.uploadUrl, file, (progress) => set({ progress }));
+      set({ status: "verifying", progress: 100 });
+      const { data: done } = await apiFetch(`invitations/${invitationId}/media/complete`, { method: "POST", body: { sessionId } });
+      sessionId = null;
+      setUploads((current) => without(current, field.key));
+      if (replaceMediaId) {
+        await reloadLatest();
+      } else {
+        // New media is attached to the invitation; put its id into the field at the revision returned by complete.
+        const fresh = (await apiFetch(`invitations/${invitationId}/editor`)).data;
+        const nextValue = field.type === "images" ? [...(Array.isArray(fresh.values[field.key]) ? fresh.values[field.key] : []), done.media.id] : done.media.id;
+        await save({ ...fresh.values, [field.key]: nextValue }, fresh.sectionPreferences, fresh.revision);
+        mediaList.reload();
+      }
+    } catch (error) {
+      if (sessionId) apiFetch(`invitations/${invitationId}/media/uploads/${sessionId}`, { method: "DELETE" }).catch(() => {});
+      const message = error instanceof ApiError ? error.message : "Upload terputus. Periksa koneksi lalu coba lagi.";
+      set({ status: "failed", message });
+    }
+  }
+
+  async function removeMedia(item) {
+    if (!window.confirm("Hapus media ini dari undangan?")) return;
+    if (dirty && !(await save())) return;
+    setBusy(true);
+    try {
+      await apiFetch(`invitations/${invitationId}/media/${item.id}`, { method: "DELETE" });
+      await reloadLatest();
+      setNotice("Media dihapus.");
+    } catch (error) {
+      handleError(error);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function publish() {
+    const base = await ensureSaved();
+    if (!base) return;
+    const key = publishKey?.revision === base.revision ? publishKey.key : newIdempotencyKey("publish");
+    setPublishKey({ revision: base.revision, key });
+    setBusy(true);
+    setLastError(null);
+    try {
+      const { data } = await apiFetch(`invitations/${invitationId}/publish`, { method: "POST", idempotencyKey: key, body: { revision: base.revision, idempotencyKey: key } });
+      setPublished(data);
+      setNotice("Undangan sudah terbit.");
+      await reloadLatest();
+    } catch (error) {
+      handleError(error);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function resetAll() {
+    if (!window.confirm("Kosongkan semua isian dan tampilkan kembali semua bagian? Media yang sudah diunggah tetap tersimpan.")) return;
+    setBusy(true);
+    try {
+      const { data } = await apiFetch(`invitations/${invitationId}/reset`, { method: "POST", body: { revision, confirm: true } });
+      applyServer(data);
+      setNotice("Isian dikembalikan ke awal.");
+    } catch (error) {
+      handleError(error);
+    } finally {
+      setBusy(false);
+    }
   }
 
   function showMobileView(view) {
@@ -93,51 +311,60 @@ export function InvitationEditor({ template }) {
     window.scrollTo({ top: 0, behavior: "instant" });
   }
 
-  function field(key, label, type = "text", className = "") {
+  function input(field) {
+    const key = field.key;
+    const error = fieldErrors[`personalization.${key}`];
+    const common = { "aria-invalid": Boolean(error), "aria-describedby": error ? `${key}-error` : undefined };
+    const label = <>{labelOf(field)}{field.required && " *"}</>;
+    const message = error && <span id={`${key}-error`} className="field-error">{error}</span>;
+    const value = values[key];
+    if (field.type === "location") {
+      const parts = locationParts(value);
+      const update = (patch) => {
+        const next = { ...parts, ...patch };
+        setValue(key, next.venue.trim() ? { venue: next.venue, ...(next.address.trim() && { address: next.address }) } : "");
+      };
+      return (
+        <fieldset key={key} className="editor-fields">
+          <legend className="editor-field">{label}</legend>
+          <label className="editor-field">Nama tempat<input value={parts.venue} maxLength={150} onChange={(event) => update({ venue: event.target.value })} {...common} /></label>
+          <label className="editor-field">Alamat<input value={parts.address} maxLength={300} onChange={(event) => update({ address: event.target.value })} /></label>
+          {message}
+        </fieldset>
+      );
+    }
+    if (field.type === "boolean") {
+      return (
+        <label key={key} className="editor-field editor-field--check">
+          <input type="checkbox" checked={value === true} onChange={(event) => setValue(key, event.target.checked)} {...common} />{label}{message}
+        </label>
+      );
+    }
+    if (field.type === "textarea") {
+      return <label key={key} className="editor-field">{label}<textarea rows={5} maxLength={field.maxLength ?? 2000} value={value ?? ""} onChange={(event) => setValue(key, event.target.value)} {...common} />{message}</label>;
+    }
+    if (field.type === "datetime") {
+      return (
+        <label key={key} className="editor-field">{label}
+          <input type="datetime-local" value={toLocalInput(value)} onChange={(event) => setValue(key, event.target.value ? `${event.target.value}:00+07:00` : "")} {...common} />
+          <small className="field-hint">Waktu Indonesia Barat (WIB)</small>{message}
+        </label>
+      );
+    }
     return (
-      <label className={`editor-field ${className}`}>
-        {label}
-        <input type={type} value={draft[key]} maxLength={type === "text" ? 120 : undefined} onChange={(event) => patch({ [key]: event.target.value })} />
+      <label key={key} className="editor-field">{label}
+        <input type={field.type === "date" ? "date" : "text"} value={typeof value === "string" ? value : ""} maxLength={field.type === "text" ? field.maxLength ?? 2000 : undefined}
+          onChange={(event) => setValue(key, event.target.value)} {...common} />{message}
       </label>
     );
   }
 
-  async function addPhotos(files, gallery = false) {
-    setProcessing(true);
-    setNotice("");
-    try {
-      const available = gallery ? 4 - draft.gallery.length : 1;
-      if (files.length > available) {
-        setNotice(`Pilih maksimal ${available} foto lagi.`);
-        return;
-      }
-      const photos = await Promise.all(files.map(resizePhoto));
-      patch(gallery ? { gallery: [...draft.gallery, ...photos] } : { photo: photos[0] });
-    } catch (error) {
-      setNotice(error.message || "Foto gagal dibuka.");
-    } finally {
-      setProcessing(false);
-    }
-  }
-
-  function save() {
-    if (!draft.partnerOne.trim() || !draft.partnerTwo.trim()) {
-      setSection("couple");
-      showMobileView("edit");
-      setNotice("Isi nama kedua mempelai sebelum menyimpan.");
-      return;
-    }
-    const id = saved?.id ?? crypto.randomUUID();
-    const next = { ...draft, id, music, partnerOne: draft.partnerOne.trim(), partnerTwo: draft.partnerTwo.trim() };
-    const ok = update((current) => [next, ...current.filter((item) => item.id !== id)]);
-    if (!ok) {
-      setNotice("Penyimpanan browser penuh atau tidak tersedia. Coba kurangi jumlah foto.");
-      return;
-    }
-    if (id !== draftId) window.history.replaceState(null, "", `/editor/${template.slug}?draft=${encodeURIComponent(id)}`);
-    setChanges({});
-    setNotice(draft.status === "active" ? "Undangan aktif di dashboard demo." : "Draf tersimpan di browser ini.");
-  }
+  const issues = Object.entries(state.completeness.issues ?? {});
+  const fieldLabel = (path) => {
+    const key = path.replace(/^personalization\./, "");
+    const field = state.fields.find((item) => item.key === key);
+    return field ? labelOf(field) : prettify(key);
+  };
 
   return (
     <main className="editor-shell">
@@ -145,27 +372,32 @@ export function InvitationEditor({ template }) {
         <header className="editor-header">
           <div><Link href="/dashboard" className="icon-button" aria-label="Kembali ke dashboard"><ArrowLeft size={21} /></Link><h1>Edit Undangan</h1></div>
           <div>
-            <button className="button button--outline editor-reset" type="button" aria-label="Reset" disabled={processing}
-              onClick={() => { setChanges({}); setNotice("Perubahan dikembalikan ke versi tersimpan."); }}>
-              <RotateCcw size={16} aria-hidden="true" /><span>Reset</span>
+            <button className="button button--outline editor-reset" type="button" aria-label="Batalkan perubahan" disabled={busy || !dirty}
+              onClick={() => { setDraft(null); setFieldErrors({}); setNotice("Perubahan yang belum disimpan dibatalkan."); }}>
+              <RotateCcw size={16} aria-hidden="true" /><span>Batalkan</span>
             </button>
-            <button className="button button--forest" type="button" disabled={processing} onClick={save}><Save size={16} aria-hidden="true" /> Simpan</button>
+            <button className="button button--forest" type="button" disabled={busy || !dirty || !editable || stale} onClick={() => save()}>
+              <Save size={16} aria-hidden="true" /> {busy ? "Menyimpan…" : "Simpan"}
+            </button>
           </div>
         </header>
         <div className="editor-view-switch" role="group" aria-label="Tampilan editor">
-          <button type="button" aria-pressed={mobileView === "edit"} aria-controls="editor-panel" onClick={() => showMobileView("edit")}>
-            <PenLine size={17} aria-hidden="true" /> Editor
-          </button>
-          <button type="button" aria-pressed={mobileView === "preview"} aria-controls="editor-preview" onClick={() => showMobileView("preview")}>
-            <Eye size={18} aria-hidden="true" /> Pratinjau
-          </button>
+          <button type="button" aria-pressed={mobileView === "edit"} aria-controls="editor-panel" onClick={() => showMobileView("edit")}><PenLine size={17} aria-hidden="true" /> Editor</button>
+          <button type="button" aria-pressed={mobileView === "preview"} aria-controls="editor-preview" onClick={() => showMobileView("preview")}><Eye size={18} aria-hidden="true" /> Pratinjau</button>
         </div>
-        <p className="notice editor-status" role="status">{processing ? "Menyiapkan foto…" : notice}</p>
+        <p className="notice editor-status" role="status">{notice || (dirty ? "Ada perubahan yang belum disimpan." : "")}</p>
+        {stale && (
+          <div className="notice-box" role="alert">
+            <p>Undangan ini diubah di tab atau perangkat lain. Muat versi terbaru untuk melanjutkan; perubahan yang belum tersimpan di sini akan dibuang.</p>
+            <button type="button" className="button button--outline" onClick={reloadLatest} disabled={busy}><RefreshCw size={16} aria-hidden="true" /> Muat versi terbaru</button>
+          </div>
+        )}
+        {!editable && <p className="notice editor-status">{state.actions.edit.message}</p>}
       </div>
       <div className="editor-workspace" data-mobile-view={mobileView}>
         <nav className="editor-nav" aria-label="Bagian editor">
-          {sections.map(({ id, label, mobileLabel, icon: Icon }) => (
-            <button key={id} type="button" onClick={() => { setSection(id); setNotice(""); }} aria-pressed={section === id} disabled={processing}>
+          {groups.map(({ id, label, mobileLabel, icon: Icon }) => (
+            <button key={id} type="button" onClick={() => setGroup(id)} aria-pressed={group === id}>
               <Icon size={19} aria-hidden="true" />
               {mobileLabel ? <><span className="editor-nav__wide-label">{label}</span><span className="editor-nav__short-label">{mobileLabel}</span></> : label}
             </button>
@@ -173,57 +405,91 @@ export function InvitationEditor({ template }) {
         </nav>
         <section id="editor-panel" className="editor-panel" aria-labelledby="editor-section-title">
           <div className="editor-panel__title">
-            <p className="eyebrow">{template.name}</p>
-            <h2 id="editor-section-title">{currentSection.label}</h2>
+            <p className="eyebrow">{state.template.name}</p>
+            <h2 id="editor-section-title">{currentGroup.label}</h2>
           </div>
-          <fieldset className="editor-fields" disabled={processing} aria-label={currentSection.label}>
-            {section === "couple" && <>
-              {field("partnerOne", "Nama mempelai pertama")}
-              {field("partnerTwo", "Nama mempelai kedua")}
-              {field("date", "Tanggal acara", "date", "editor-field--couple-date")}
-              <PhotoUpload label="Foto sampul" images={draft.photo ? [draft.photo] : []} max={1} onAdd={addPhotos}
-                onRemove={() => patch({ photo: "" })} onUseDemo={() => patch({ photo: DEMO_WEDDING_IMAGE.src })} />
-            </>}
-            {section === "event" && <>
-              {field("date", "Tanggal acara", "date")}
-              {field("time", "Waktu acara", "time")}
-              {field("venue", "Nama tempat")}
-              {field("address", "Alamat lokasi")}
-            </>}
-            {section === "gallery" && <PhotoUpload label="Galeri undangan (maks. 4 foto)" images={draft.gallery} max={4}
-              onAdd={(files) => addPhotos(files, true)} onRemove={(index) => patch({ gallery: draft.gallery.filter((_, item) => item !== index) })}
-              onUseDemo={() => patch({ gallery: [...draft.gallery, DEMO_WEDDING_IMAGE.src] })} />}
-            {section === "music" && <>
-              <label className="editor-field">Musik undangan
-                <select value={music} onChange={(event) => patch({ music: event.target.value })}>
-                  <option value="">Tanpa musik</option>
-                  <option value={DEMO_AUDIO.id}>Nada senja (demo)</option>
-                </select>
-              </label>
-              {music && <audio controls preload="none" src={DEMO_AUDIO.src} aria-label="Pratinjau musik demo" />}
-            </>}
-            {section === "message" && <label className="editor-field">Ucapan untuk tamu
-              <textarea value={draft.message} rows={5} maxLength={500} onChange={(event) => patch({ message: event.target.value })} />
-            </label>}
-            {section === "settings" && <>
-              {field("guest", "Sapaan penerima")}
-              <label className="editor-field">Status di dashboard
-                <select value={draft.status} onChange={(event) => patch({ status: event.target.value })}>
-                  <option value="draft">Draf</option><option value="active">Aktif (demo)</option>
-                </select>
-              </label>
-              <p className="field-hint">Pratinjau draf dapat dibuka di browser yang menyimpan undangan ini.</p>
-            </>}
-          </fieldset>
+          {group === "content" && (
+            <fieldset className="editor-fields" disabled={!editable || busy || stale} aria-label="Isian undangan">
+              {contentFields.length ? contentFields.map(input) : <p className="field-hint">Template ini tidak memiliki isian teks.</p>}
+            </fieldset>
+          )}
+          {group === "media" && (
+            <div className="editor-fields">
+              {!mediaEditable && <p className="field-hint">{state.actions.uploadMedia.message}</p>}
+              {mediaList.error && <p className="field-error">{errorMessage(mediaList.error)} <button type="button" className="text-link" onClick={mediaList.reload}>Muat ulang</button></p>}
+              {mediaFields.length ? mediaFields.map((field) => {
+                const value = values[field.key];
+                const ids = Array.isArray(value) ? value : typeof value === "string" ? [value] : [];
+                return (
+                  <MediaField key={field.key} field={field} ids={ids} mediaById={mediaById} limits={state.limits} upload={uploads[field.key]}
+                    error={fieldErrors[`personalization.${field.key}`]} disabled={!mediaEditable || busy || stale}
+                    onUpload={startUpload} onRemove={removeMedia}
+                    onRetry={() => { const upload = uploads[field.key]; setUploads((current) => without(current, field.key)); startUpload(upload.field, upload.file); }} />
+                );
+              }) : <p className="field-hint">Template ini tidak memiliki slot foto atau musik.</p>}
+              <p className="field-hint">Foto: {state.limits.photosUsed} dari {state.limits.maxPhotos} terpakai. Foto diubah ke WebP dan metadata lokasi dihapus otomatis.</p>
+            </div>
+          )}
+          {group === "sections" && (
+            <fieldset className="editor-fields" disabled={!editable || busy || stale} aria-label="Bagian undangan">
+              {state.sections.map((section) => (
+                <label key={section.key} className="editor-field editor-field--check">
+                  <input type="checkbox" checked={section.required || prefs[section.key] !== false} disabled={section.required}
+                    onChange={(event) => change({ prefs: { [section.key]: event.target.checked } })} />
+                  {sectionLabels[section.key] ?? prettify(section.key)}{section.required && " (wajib)"}
+                </label>
+              ))}
+              <button type="button" className="button button--outline" onClick={resetAll}>Kosongkan semua isian</button>
+            </fieldset>
+          )}
+          {group === "publish" && (
+            <div className="editor-fields">
+              {state.state === "PUBLISHED" || published?.publicUrl ? (
+                <PublishedLink invitationId={invitationId} url={published?.publicUrl} />
+              ) : (
+                <>
+                  {issues.length > 0 && (
+                    <div>
+                      <p>Lengkapi isian berikut sebelum terbit:</p>
+                      <ul className="issue-list">{issues.map(([path, message]) => <li key={path}><strong>{fieldLabel(path)}</strong>: {message}</li>)}</ul>
+                    </div>
+                  )}
+                  {!state.actions.publish.allowed && <p className="field-hint">{state.actions.publish.message}</p>}
+                  {lastError?.code === "EMAIL_NOT_VERIFIED" && <VerificationNotice email={session?.user?.email} />}
+                  <button type="button" className="button button--forest" onClick={publish}
+                    disabled={busy || stale || !state.actions.publish.allowed || (!state.completeness.ready && !dirty)}>
+                    <Globe2 size={16} aria-hidden="true" /> {busy ? "Memproses…" : dirty ? "Simpan & terbitkan" : "Terbitkan"}
+                  </button>
+                  <p className="field-hint">Masa aktif paket mulai dihitung saat pertama kali terbit.</p>
+                </>
+              )}
+            </div>
+          )}
         </section>
-        <aside id="editor-preview" className="editor-preview" aria-label="Pratinjau sampul">
+        <aside id="editor-preview" className="editor-preview" aria-label="Pratinjau undangan">
           <div className="phone-frame">
-            <InvitationCard template={template} draft={draft} />
+            {preview.url ? <iframe key={preview.url} className="phone-frame__screen" src={preview.url} title="Pratinjau undangan" sandbox="allow-scripts allow-same-origin" />
+              : <div className="phone-frame__screen phone-frame__empty">{preview.error ? errorMessage(preview.error) : "Menyiapkan pratinjau…"}</div>}
             <span aria-hidden="true" className="phone-camera" />
           </div>
-          <Link className="text-link" href={saved ? `${previewUrl}?draft=${encodeURIComponent(saved.id)}` : previewUrl}>{saved ? "Buka preview tersimpan" : "Buka preview contoh"}</Link>
+          {dirty && <p className="field-hint">Pratinjau menampilkan versi tersimpan.</p>}
+          <Link className="text-link" href={`/undangan/${invitationId}/preview`}>Buka pratinjau penuh</Link>
         </aside>
       </div>
     </main>
+  );
+}
+
+function PublishedLink({ invitationId, url }) {
+  const { data } = useApi(url ? null : `invitations/${invitationId}`);
+  const publicUrl = url ?? data?.publicUrl;
+  if (!publicUrl) return <p role="status">Memuat tautan undangan…</p>;
+  return (
+    <div className="published-link">
+      <p>Undangan sudah terbit di:</p>
+      <p><a className="text-link" href={publicUrl} target="_blank" rel="noopener noreferrer">{publicUrl}</a></p>
+      <ShareButton title="Undangan kami" href={publicUrl} />
+      {data?.expiredAt && <p className="field-hint">Aktif hingga {formatDateTime(data.expiredAt)}.</p>}
+    </div>
   );
 }

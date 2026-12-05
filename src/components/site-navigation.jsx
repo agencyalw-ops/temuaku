@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { CircleHelp, Heart, House, LayoutTemplate, Menu, UserRound, X } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { Suspense, useEffect, useId, useRef, useState } from "react";
+import { useSession } from "@/lib/supabase";
 
 export function Wordmark({ light = false, link = true }) {
   const name = (
@@ -14,13 +15,13 @@ export function Wordmark({ light = false, link = true }) {
   return link ? <Link className="wordmark-link" href="/" aria-label="Temuaku, beranda">{name}</Link> : name;
 }
 
-const links = [
-  { href: "/template", label: "Template" },
-  { href: "/tentang", label: "About" },
-  { href: "/dashboard", label: "Masuk" },
-];
-
 function NavLinks({ path }) {
+  const { status } = useSession();
+  const links = [
+    { href: "/template", label: "Template" },
+    { href: "/tentang", label: "About" },
+    { href: "/dashboard", label: status === "signed-in" ? "Dashboard" : "Masuk" },
+  ];
   return links.map(({ href, label }) => (
     <Link
       key={href} href={href}
@@ -93,8 +94,17 @@ export function MobileNavigation({ path, icon: Icon = Menu }) {
   );
 }
 
+// On routes with runtime params the pathname is only known at request time, so the header streams in with a
+// path-less fallback that looks the same.
 export function Navbar() {
-  const path = usePathname();
+  return <Suspense fallback={<NavbarView path="" />}><CurrentNavbar /></Suspense>;
+}
+
+function CurrentNavbar() {
+  return <NavbarView path={usePathname()} />;
+}
+
+function NavbarView({ path }) {
   return (
     <header className="site-header">
       <div className="shell nav-inner">

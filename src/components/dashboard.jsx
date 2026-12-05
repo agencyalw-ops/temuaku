@@ -1,72 +1,247 @@
 "use client";
 
 import Link from "next/link";
-import { Archive, ArrowUpRight, Ellipsis, FileText, Heart, House, LayoutTemplate, Plus, SquarePen, UserRound } from "lucide-react";
-import { useId, useState } from "react";
-import { MobileNavigation, Wordmark } from "./site-navigation";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Archive, ArrowUpRight, Ellipsis, Eye, FileText, Heart, House, LayoutTemplate, Plus, Receipt, RotateCcw, SquarePen, Trash2, UserRound } from "lucide-react";
+import { useEffect, useId, useState } from "react";
+import { apiFetch, errorMessage, useApi } from "@/lib/api";
+import { formatDateTime, formatPrice, motifFor } from "@/lib/templates";
+import { useSession } from "@/lib/supabase";
+import { SignInRequired, signOut } from "./account";
+import { VerificationNotice } from "./checkout";
 import { InvitationCard } from "./invitation-card";
-import { findTemplate } from "@/lib/templates";
-import { useDrafts } from "@/lib/drafts";
+import { orderStatusLabels, refundStatusLabels, StatusBadge } from "./order-detail";
+import { ShareButton } from "./share-button";
+import { MobileNavigation, Wordmark } from "./site-navigation";
 
 const views = [
   { id: "home", label: "Beranda", icon: House },
   { id: "invitations", label: "Undangan Saya", icon: LayoutTemplate },
-  { id: "archive", label: "Arsip", icon: Archive },
+  { id: "trash", label: "Sampah", icon: Trash2 },
+  { id: "orders", label: "Pesanan", icon: Receipt },
+  { id: "profile", label: "Profil", icon: UserRound },
 ];
 
-function DraftRow({ draft, changeStatus }) {
+const stateLabels = {
+  DRAFT: "Draf", PUBLISHED: "Terbit", UNPUBLISHED: "Tidak terbit", EXPIRED: "Kedaluwarsa", ACTIVATION_EXPIRED: "Batas aktivasi lewat",
+  TRASHED: "Di Sampah", REFUNDED: "Direfund", PURGED: "Dihapus",
+};
+const stateBadge = { PUBLISHED: "active", DRAFT: "draft", UNPUBLISHED: "draft" };
+
+function countdownText(invitation) {
+  if (invitation.state === "TRASHED" && invitation.purgeAt) return `Dihapus permanen ${formatDateTime(invitation.purgeAt)}`;
+  if (!invitation.countdown) return invitation.expiredAt ? `Berakhir ${formatDateTime(invitation.expiredAt)}` : "";
+  const days = Math.floor(invitation.countdown.remainingSeconds / 86400);
+  const left = days >= 1 ? `${days} hari lagi` : "kurang dari 1 hari";
+  return invitation.countdown.kind === "ACTIVATION"
+    ? `Terbitkan sebelum ${formatDateTime(invitation.countdown.until)} (${left})`
+    : `Aktif hingga ${formatDateTime(invitation.countdown.until)} (${left})`;
+}
+
+// Reasons for the actions a customer is most likely looking for, straight from the backend.
+function blockedReasons(actions) {
+  return ["publish", "extend"].map((name) => actions[name]).filter((action) => !action.allowed && action.reason !== "ALREADY_PUBLISHED" && action.message)
+    .map((action) => action.message).filter((message, index, all) => all.indexOf(message) === index).slice(0, 1);
+}
+
+function InvitationRow({ invitation, run, busy }) {
   const [actionsOpen, setActionsOpen] = useState(false);
   const actionsId = useId();
-  const template = findTemplate(draft.template);
-  const editor = `/editor/${template.slug}?draft=${encodeURIComponent(draft.id)}`;
-  const preview = `/template/${template.slug}/preview?draft=${encodeURIComponent(draft.id)}`;
-  const status = { active: "Aktif", draft: "Draf", archived: "Diarsipkan" }[draft.status];
+  const { actions } = invitation;
+  const art = { name: invitation.template.name, motif: motifFor(invitation.template.name), couple: invitation.title.split(" & ") };
+  const hints = blockedReasons(actions);
 
   return (
     <article className="draft-row">
-      <div className="draft-thumbnail" aria-hidden="true"><InvitationCard template={template} draft={draft} /></div>
+      <div className="draft-thumbnail" aria-hidden="true"><InvitationCard template={art} /></div>
       <div className="draft-row__copy">
-        <h3>{draft.partnerOne} &amp; {draft.partnerTwo}</h3>
-        <p>{template.name} <span className={`status-badge status-badge--${draft.status}`}>{status}</span></p>
+        <h3>{invitation.title}</h3>
+        <p>{invitation.template.name} · {invitation.bundle.name} <span className={`status-badge status-badge--${stateBadge[invitation.state] ?? "muted"}`}>{stateLabels[invitation.state] ?? invitation.state}</span></p>
+        {countdownText(invitation) && <p>{countdownText(invitation)}</p>}
+        {invitation.refund && <p>Refund: {refundStatusLabels[invitation.refund.status] ?? invitation.refund.status}</p>}
+        {hints.map((hint) => <p key={hint} className="field-hint">{hint}</p>)}
       </div>
-      <button type="button" className="icon-button draft-row__trigger"
-        aria-label={`Aksi untuk ${draft.partnerOne} dan ${draft.partnerTwo}`} aria-expanded={actionsOpen}
+      <button type="button" className="icon-button draft-row__trigger" aria-label={`Aksi untuk ${invitation.title}`} aria-expanded={actionsOpen}
         aria-controls={actionsId} onClick={() => setActionsOpen(!actionsOpen)}>
         <Ellipsis size={21} aria-hidden="true" />
       </button>
       <div id={actionsId} className="draft-row__actions" data-actions-open={actionsOpen}>
-        {draft.status === "archived" ? (
-          <button type="button" className="button button--outline" onClick={() => changeStatus(draft.id, draft.oldStatus ?? "draft")}>Pulihkan</button>
-        ) : (
-          <>
-            <Link className="button button--outline" href={preview}>Preview</Link>
-            <Link className="button button--forest" href={editor}><SquarePen size={16} /> Edit</Link>
-            <button type="button" className="icon-button" aria-label={`Arsipkan ${draft.partnerOne} dan ${draft.partnerTwo}`} onClick={() => changeStatus(draft.id, "archived")}>
+        {actions.restore.allowed ? (
+          <button type="button" className="button button--outline" disabled={busy} onClick={() => run(invitation, "restore")}><RotateCcw size={16} /> Pulihkan</button>
+        ) : <>
+          {actions.preview.allowed && <Link className="button button--outline" href={`/undangan/${invitation.id}/preview`}><Eye size={16} /> Preview</Link>}
+          {actions.edit.allowed && <Link className="button button--forest" href={`/editor/${invitation.id}`}><SquarePen size={16} /> Edit</Link>}
+          {invitation.publicUrl && <ShareButton title={`Undangan ${invitation.title}`} href={invitation.publicUrl} />}
+          {actions.unpublish.allowed && <button type="button" className="button button--outline" disabled={busy} onClick={() => run(invitation, "unpublish")}>Tarik terbit</button>}
+          {actions.extend.allowed && <Link className="button button--outline" href={`/undangan/${invitation.id}/perpanjang`}>Perpanjang</Link>}
+          {actions.refund.allowed && <Link className="button button--outline" href={`/pesanan/${invitation.order.id}#refund`}>Refund</Link>}
+          {actions.trash.allowed && (
+            <button type="button" className="icon-button" aria-label={`Pindahkan ${invitation.title} ke Sampah`} disabled={busy} onClick={() => run(invitation, "trash")}>
               <Archive size={19} />
             </button>
-          </>
-        )}
+          )}
+        </>}
       </div>
     </article>
   );
 }
 
-export function Dashboard() {
-  const [drafts, update] = useDrafts();
-  const [activeView, setActiveView] = useState("home");
-  const [notice, setNotice] = useState("");
-  const usable = drafts.filter((draft) => findTemplate(draft.template));
-  const active = usable.filter((draft) => draft.status === "active");
-  const pending = usable.filter((draft) => draft.status === "draft");
-  const archived = usable.filter((draft) => draft.status === "archived");
-  const displayed = activeView === "archive" ? archived : usable.filter((draft) => draft.status !== "archived");
+function OrdersView() {
+  const [pageNumber, setPageNumber] = useState(1);
+  const orders = useApi(`orders?page=${pageNumber}&limit=20`);
+  const refunds = useApi("refunds?limit=20");
+  const pages = orders.meta ? Math.max(1, Math.ceil(orders.meta.total / orders.meta.limit)) : 1;
+  return (
+    <>
+      <section className="workspace-list" aria-label="Riwayat pesanan">
+        <h2>Riwayat Pesanan</h2>
+        {orders.error && <p className="field-error">{errorMessage(orders.error)} <button type="button" className="text-link" onClick={orders.reload}>Coba lagi</button></p>}
+        {orders.loading && !orders.data && <p role="status">Memuat pesanan…</p>}
+        {orders.data?.length === 0 && <p className="empty-state">Belum ada pesanan.</p>}
+        {orders.data?.map((order) => (
+          <Link key={order.id} className="draft-row history-row" href={`/pesanan/${order.id}`}>
+            <div className="draft-row__copy">
+              <h3>{order.templateName}{order.type === "EXTENSION" && " · perpanjangan"}</h3>
+              <p>{order.reference} · {formatDateTime(order.createdAt)} <StatusBadge status={order.status} labels={orderStatusLabels} /></p>
+            </div>
+            <strong>{formatPrice(order.amount)}</strong>
+          </Link>
+        ))}
+        {pages > 1 && (
+          <nav className="catalog-pagination" aria-label="Halaman pesanan">
+            <button type="button" className="button button--outline" disabled={pageNumber <= 1} onClick={() => setPageNumber(pageNumber - 1)}>Sebelumnya</button>
+            <button type="button" className="button button--outline" disabled={pageNumber >= pages} onClick={() => setPageNumber(pageNumber + 1)}>Berikutnya</button>
+          </nav>
+        )}
+      </section>
+      <section className="workspace-list" aria-label="Riwayat refund">
+        <h2>Refund</h2>
+        {refunds.error && <p className="field-error">{errorMessage(refunds.error)}</p>}
+        {refunds.data?.length === 0 && <p className="empty-state">Belum ada permintaan refund.</p>}
+        {refunds.data?.map((refund) => (
+          <Link key={refund.id} className="draft-row history-row" href={`/refund/${refund.id}`}>
+            <div className="draft-row__copy">
+              <h3>{refund.templateName}</h3>
+              <p>{refund.orderReference} · {formatDateTime(refund.createdAt)} <StatusBadge status={refund.status} labels={refundStatusLabels} /></p>
+            </div>
+            <strong>{formatPrice(refund.approvedAmount ?? refund.requestedAmount)}</strong>
+          </Link>
+        ))}
+      </section>
+    </>
+  );
+}
 
-  function changeStatus(id, status) {
-    const ok = update((current) => current.map((draft) => draft.id === id
-      ? { ...draft, status, oldStatus: draft.status }
-      : draft));
-    setNotice(ok ? (status === "archived" ? "Undangan dipindah ke arsip." : "Undangan berhasil dipulihkan.") : "Perubahan gagal disimpan di browser.");
+function ProfileView() {
+  const router = useRouter();
+  const { session } = useSession();
+  const { data: profile, error, loading, reload, setData } = useApi("profile");
+  const [name, setName] = useState(null);
+  const [notice, setNotice] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function act(work, success) {
+    setBusy(true);
+    setNotice("");
+    try {
+      await work();
+      setNotice(success);
+    } catch (caught) {
+      setNotice(errorMessage(caught));
+    } finally {
+      setBusy(false);
+    }
   }
+
+  if (error) return <p className="field-error">{errorMessage(error)} <button type="button" className="text-link" onClick={reload}>Coba lagi</button></p>;
+  if (loading && !profile) return <p role="status">Memuat profil…</p>;
+  if (!profile) return null;
+  const fullName = name ?? profile.fullName ?? "";
+
+  return (
+    <section className="workspace-list" aria-label="Profil">
+      <form className="editor-panel editor-fields" onSubmit={(event) => {
+        event.preventDefault();
+        if (!fullName.trim()) { setNotice("Nama tidak boleh kosong."); return; }
+        act(async () => { const { data } = await apiFetch("profile", { method: "PATCH", body: { fullName: fullName.trim() } }); setData(data); setName(null); }, "Profil disimpan.");
+      }}>
+        <h2>Profil</h2>
+        <label className="editor-field">Nama<input value={fullName} maxLength={120} onChange={(event) => setName(event.target.value)} /></label>
+        <p>Email: {profile.email} {profile.emailVerified ? <span className="status-badge status-badge--active">Terverifikasi</span> : <span className="status-badge status-badge--draft">Belum diverifikasi</span>}</p>
+        {!profile.emailVerified && <VerificationNotice email={session?.user?.email} />}
+        {profile.provider === "email" && <p className="field-hint"><Link href="/atur-sandi">Ubah kata sandi</Link></p>}
+        <p className="notice" role="status">{notice}</p>
+        <button type="submit" className="button button--forest" disabled={busy}>Simpan</button>
+      </form>
+      <div className="editor-panel editor-fields">
+        <h2>Sesi</h2>
+        <div className="detail-actions">
+          <button type="button" className="button button--outline" disabled={busy} onClick={async () => { await signOut("local"); router.replace("/"); }}>Keluar</button>
+          <button type="button" className="button button--outline" disabled={busy} onClick={async () => { await signOut("global"); router.replace("/"); }}>Keluar dari semua perangkat</button>
+        </div>
+      </div>
+      <div className="editor-panel editor-fields">
+        <h2>Hapus akun</h2>
+        {profile.deletionRequest ? <>
+          <p>Permintaan penghapusan akun diajukan {formatDateTime(profile.deletionRequest.createdAt)} dan sedang menunggu peninjauan admin.</p>
+          <button type="button" className="button button--outline" disabled={busy}
+            onClick={() => act(async () => { await apiFetch("account/deletion", { method: "DELETE" }); reload(); }, "Permintaan dibatalkan.")}>Batalkan permintaan</button>
+        </> : <>
+          <p className="field-hint">Permintaan ditinjau admin. Riwayat transaksi tetap disimpan sesuai kewajiban hukum; tidak ada data yang dihapus otomatis.</p>
+          <button type="button" className="button button--outline" disabled={busy} onClick={() => {
+            if (window.confirm("Ajukan permintaan penghapusan akun?")) act(async () => { await apiFetch("account/deletion", { method: "POST", body: { confirm: true } }); reload(); }, "Permintaan diajukan.");
+          }}>Ajukan penghapusan akun</button>
+        </>}
+      </div>
+    </section>
+  );
+}
+
+const confirmations = {
+  trash: "Pindahkan undangan ke Sampah? Undangan berhenti tampil untuk tamu dan dapat dipulihkan sebelum jadwal hapus permanen.",
+  unpublish: "Tarik undangan dari publik? Masa aktif tetap berjalan.",
+};
+const successes = { trash: "Undangan dipindah ke Sampah.", restore: "Undangan dipulihkan (belum terbit).", unpublish: "Undangan tidak lagi tampil untuk tamu." };
+
+export function Dashboard() {
+  const router = useRouter();
+  const params = useSearchParams();
+  const { status } = useSession();
+  const initialView = views.some(({ id }) => id === params.get("view")) ? params.get("view") : "home";
+  const [activeView, setActiveView] = useState(initialView);
+  const [notice, setNotice] = useState("");
+  const [busy, setBusy] = useState(false);
+  const { data, error, loading, reload } = useApi("dashboard");
+  const returningOrder = params.get("order");
+
+  // Midtrans returns here (finish URL); the order page asks the backend for the confirmed status.
+  useEffect(() => {
+    if (returningOrder && /^[0-9a-f-]{36}$/i.test(returningOrder)) router.replace(`/pesanan/${returningOrder}`);
+  }, [returningOrder, router]);
+
+  if (status !== "signed-in" && status !== "loading") return <SignInRequired next="/dashboard" />;
+
+  async function run(invitation, action) {
+    if (confirmations[action] && !window.confirm(confirmations[action])) return;
+    setBusy(true);
+    setNotice("");
+    try {
+      await apiFetch(`invitations/${invitation.id}/${action}`, { method: "POST", body: { revision: invitation.revision, ...(action === "trash" && { confirm: true }) } });
+      setNotice(successes[action]);
+    } catch (caught) {
+      setNotice(caught.code === "STALE_REVISION" ? "Undangan berubah di tempat lain. Data sudah dimuat ulang, silakan coba lagi." : errorMessage(caught));
+    } finally {
+      setBusy(false);
+      reload();
+    }
+  }
+
+  const invitations = data?.invitations ?? [];
+  const counts = data?.counts ?? {};
+  const displayed = activeView === "trash" ? invitations.filter((item) => item.state === "TRASHED") : invitations.filter((item) => item.state !== "TRASHED");
+  const shown = activeView === "home" ? displayed.slice(0, 5) : displayed;
+  const name = data?.profile.fullName?.split(" ")[0];
+  const titles = { home: name ? `Halo, ${name}!` : "Halo!", invitations: "Undangan Saya", trash: "Sampah", orders: "Pesanan", profile: "Akun" };
 
   return (
     <div className="workspace-shell">
@@ -86,30 +261,52 @@ export function Dashboard() {
       <main className="workspace-main">
         <header className="workspace-heading">
           <div>
-            <p className="eyebrow">Dashboard demo</p>
-            <h1 className="serif-heading">{activeView === "home" ? "Halo, Rizky!" : activeView === "archive" ? "Arsip" : "Undangan Saya"}</h1>
-            {activeView === "home" && <p>Kelola undangan dan draf kalian di sini.</p>}
+            <p className="eyebrow">Dashboard</p>
+            <h1 className="serif-heading">{titles[activeView]}</h1>
+            {activeView === "home" && <p>Kelola undangan, pesanan, dan pembayaran kalian di sini.</p>}
+            {activeView === "trash" && <p>Undangan di Sampah dapat dipulihkan sampai jadwal hapus permanen.</p>}
           </div>
           <Link className="button button--forest" href="/template"><Plus size={19} /> Buat Undangan Baru</Link>
         </header>
-        {activeView === "home" && (
+        {error && <p className="field-error" role="alert">{errorMessage(error)} <button type="button" className="text-link" onClick={reload}>Coba lagi</button></p>}
+        {activeView === "home" && data && <>
+          {!data.profile.emailVerified && <VerificationNotice email={data.profile.email} />}
           <div className="workspace-stats">
             {[
-              { icon: LayoutTemplate, count: active.length, label: "Undangan Aktif" },
-              { icon: FileText, count: pending.length, label: "Draf" },
-              { icon: Archive, count: archived.length, label: "Diarsipkan" },
+              { icon: LayoutTemplate, count: counts.PUBLISHED ?? 0, label: "Undangan Terbit" },
+              { icon: FileText, count: (counts.DRAFT ?? 0) + (counts.UNPUBLISHED ?? 0), label: "Belum Terbit" },
+              { icon: Trash2, count: counts.TRASHED ?? 0, label: "Di Sampah" },
             ].map(({ icon: Icon, count, label }) => (
               <div key={label}><Icon size={25} aria-hidden="true" /><strong>{count}</strong><span>{label}</span></div>
             ))}
           </div>
+          {data.pendingOrders.length > 0 && (
+            <section className="workspace-list" aria-label="Menunggu pembayaran">
+              <h2>Menunggu Pembayaran</h2>
+              {data.pendingOrders.map((order) => (
+                <Link key={order.id} className="draft-row history-row" href={`/pesanan/${order.id}`}>
+                  <div className="draft-row__copy"><h3>{order.templateName}</h3><p>{order.reference} · <StatusBadge status={order.status} labels={orderStatusLabels} /></p></div>
+                  <strong>{formatPrice(order.amount)}</strong>
+                </Link>
+              ))}
+            </section>
+          )}
+        </>}
+        {["home", "invitations", "trash"].includes(activeView) && (
+          <section className="workspace-list" aria-label={activeView === "trash" ? "Undangan di Sampah" : "Daftar undangan"}>
+            {activeView === "home" && <h2>Undangan Saya</h2>}
+            <p className="notice" role="status">{notice}</p>
+            {loading && !data && <p role="status">Memuat undangan…</p>}
+            {data && (shown.length > 0
+              ? shown.map((invitation) => <InvitationRow key={invitation.id} invitation={invitation} run={run} busy={busy} />)
+              : <p className="empty-state">{activeView === "trash" ? "Sampah kosong." : "Belum ada undangan. Pilih template dan selesaikan pembayaran untuk memulai."}</p>)}
+            {activeView === "home" && displayed.length > shown.length && (
+              <button type="button" className="text-link" onClick={() => setActiveView("invitations")}>Lihat semua undangan</button>
+            )}
+          </section>
         )}
-        <section className="workspace-list" aria-label={activeView === "archive" ? "Undangan diarsipkan" : "Daftar undangan"}>
-          {activeView === "home" && <h2>Undangan Saya</h2>}
-          <p className="notice" role="status">{notice}</p>
-          {displayed.length > 0
-            ? displayed.map((draft) => <DraftRow key={draft.id} draft={draft} changeStatus={changeStatus} />)
-            : <p className="empty-state">{activeView === "archive" ? "Belum ada undangan di arsip." : "Belum ada undangan. Pilih template untuk memulai."}</p>}
-        </section>
+        {activeView === "orders" && <OrdersView />}
+        {activeView === "profile" && <ProfileView />}
       </main>
     </div>
   );

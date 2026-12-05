@@ -1,0 +1,236 @@
+"use client";
+
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { ArrowLeft, Printer, RefreshCw } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { apiFetch, errorMessage, newIdempotencyKey, useApi } from "@/lib/api";
+import { formatDateTime, formatPrice } from "@/lib/templates";
+import { useSession } from "@/lib/supabase";
+import { SignInRequired } from "./account";
+import { payOrder, VerificationNotice } from "./checkout";
+
+export const orderStatusLabels = {
+  PENDING: "Menunggu pembayaran", PAID: "Lunas", FAILED: "Gagal", EXPIRED: "Kedaluwarsa", CANCELLED: "Dibatalkan", REFUNDED: "Direfund",
+};
+export const refundStatusLabels = {
+  REQUESTED: "Diajukan", APPROVED: "Disetujui", PROCESSING: "Diproses", COMPLETED: "Selesai", REJECTED: "Ditolak", FAILED: "Gagal",
+};
+const badge = (status) => ({ PAID: "active", COMPLETED: "active", PENDING: "draft", REQUESTED: "draft", APPROVED: "draft", PROCESSING: "draft" }[status] ?? "muted");
+
+export function StatusBadge({ status, labels }) {
+  return <span className={`status-badge status-badge--${badge(status)}`}>{labels[status] ?? status}</span>;
+}
+
+function Invoice({ orderId }) {
+  const { data, error, loading, reload } = useApi(`orders/${orderId}/invoice`);
+  if (loading) return <p role="status">Memuat invoice…</p>;
+  if (error) return <p className="field-error">{errorMessage(error)} <button type="button" className="text-link" onClick={reload}>Coba lagi</button></p>;
+  if (!data) return null;
+  return (
+    <section className="editor-panel invoice" aria-labelledby="invoice-title">
+      <div className="invoice__head">
+        <h2 id="invoice-title">Invoice {data.number}</h2>
+        <button type="button" className="button button--outline" onClick={() => window.print()}><Printer size={16} aria-hidden="true" /> Cetak</button>
+      </div>
+      <p>{data.seller} · diterbitkan {formatDateTime(data.issuedAt)}</p>
+      <p>Untuk: {data.customer.name || data.customer.email} ({data.customer.email})</p>
+      <dl className="summary-list">
+        {data.items.map((item) => <div key={item.description}><dt>{item.description}</dt><dd>{formatPrice(item.amount)}</dd></div>)}
+        {data.discount !== "0" && <div><dt>Diskon</dt><dd>−{formatPrice(data.discount)}</dd></div>}
+        <div className="summary-list__total"><dt>Total</dt><dd>{formatPrice(data.total)}</dd></div>
+      </dl>
+      <p className="field-hint">Dibayar via {data.payment.method ?? "Midtrans"} · {formatDateTime(data.payment.verifiedAt)} · ID transaksi {data.payment.transactionId ?? "-"}</p>
+    </section>
+  );
+}
+
+function RefundRequest({ order, onDone }) {
+  const { data: quote, error, loading, reload } = useApi(`orders/${order.id}/refund/quote`);
+  const { session } = useSession();
+  const [reason, setReason] = useState("");
+  const [key] = useState(() => newIdempotencyKey("refund"));
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState(null);
+
+  async function submit(event) {
+    event.preventDefault();
+    if (busy) return;
+    const text = reason.trim();
+    if (text.length < 10) {
+      setFailure({ message: "Jelaskan alasan refund minimal 10 karakter.", local: true });
+      return;
+    }
+    if (!window.confirm(`Ajukan refund ${formatPrice(quote.eligibleAmount)}? Undangan tidak dapat disunting selama refund diproses.`)) return;
+    setBusy(true);
+    setFailure(null);
+    try {
+      await apiFetch(`orders/${order.id}/refunds`, { method: "POST", idempotencyKey: key, body: { reason: text, idempotencyKey: key } });
+      onDone();
+    } catch (caught) {
+      setFailure(caught);
+      reload();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (loading) return <p role="status">Memeriksa kelayakan refund…</p>;
+  if (error) return <p className="field-error">{errorMessage(error)}</p>;
+  if (!quote) return null;
+  if (!quote.eligible) return <p className="field-hint">Refund tidak tersedia: {quote.message}</p>;
+  return (
+    <form className="editor-fields" onSubmit={submit} noValidate>
+      <p>Refund yang dapat diajukan: <strong>{formatPrice(quote.eligibleAmount)}</strong> ({quote.percentage}% dari {formatPrice(quote.paidAmount)}, dibulatkan ke bawah per {formatPrice(quote.roundingUnit)}). Keputusan akhir ada di admin.</p>
+      <label className="editor-field">
+        Alasan refund
+        <textarea rows={4} maxLength={1000} value={reason} onChange={(event) => setReason(event.target.value)} aria-invalid={Boolean(failure?.local)} />
+      </label>
+      {failure?.code === "EMAIL_NOT_VERIFIED" ? <VerificationNotice email={session?.user?.email} />
+        : failure && <p className="field-error" role="alert">{failure.local ? failure.message : errorMessage(failure)}</p>}
+      <button type="submit" className="button button--outline" disabled={busy}>{busy ? "Mengirim…" : "Ajukan refund"}</button>
+    </form>
+  );
+}
+
+export function OrderDetail({ orderId }) {
+  const params = useSearchParams();
+  const { status, session } = useSession();
+  const { data: order, error, loading, reload, setData } = useApi(`orders/${orderId}`);
+  const [checking, setChecking] = useState(false);
+  const [payment, setPayment] = useState({ busy: false, error: params.get("bayar") === "gagal" ? { message: "Sesi pembayaran belum berhasil dibuat. Coba lagi." } : null });
+  const [payKey] = useState(() => newIdempotencyKey("pay"));
+  const refreshed = useRef(false);
+
+  async function refreshStatus() {
+    setChecking(true);
+    try {
+      await apiFetch(`orders/${orderId}/payment/refresh`, { method: "POST" });
+    } catch {
+      // The order is reloaded below either way; the status shown always comes from the backend.
+    } finally {
+      setChecking(false);
+      reload();
+    }
+  }
+
+  // Returning from Snap: ask the backend to check Midtrans once, then show what it confirmed.
+  useEffect(() => {
+    if (order?.status === "PENDING" && !refreshed.current) {
+      refreshed.current = true;
+      refreshStatus();
+    }
+  });
+
+  async function pay() {
+    setPayment({ busy: true, error: null });
+    try {
+      const result = await payOrder(orderId, payKey);
+      if (result.paid) reload();
+    } catch (caught) {
+      setPayment({ busy: false, error: caught });
+    }
+  }
+
+  if (status !== "signed-in" && status !== "loading") return <SignInRequired />;
+  if (error) {
+    return <main className="shell text-page"><p role="alert">{errorMessage(error)}</p><Link className="button button--outline" href="/dashboard?view=orders">Kembali ke pesanan</Link></main>;
+  }
+  if (loading && !order) return <main className="shell text-page"><p role="status">Memuat pesanan…</p></main>;
+  if (!order) return null;
+
+  return (
+    <main className="shell order-page">
+      <Link className="back-link" href="/dashboard?view=orders"><ArrowLeft size={21} aria-hidden="true" /><span>Pesanan saya</span></Link>
+      <header className="workspace-heading">
+        <div>
+          <p className="eyebrow">{order.type === "EXTENSION" ? "Perpanjangan" : "Pembelian"} · {order.reference}</p>
+          <h1 className="serif-heading">{order.templateName}</h1>
+          <p>Paket {order.bundleName} · dibuat {formatDateTime(order.createdAt)}</p>
+        </div>
+        <StatusBadge status={order.status} labels={orderStatusLabels} />
+      </header>
+      <div className="order-layout">
+        <section className="editor-panel" aria-label="Ringkasan pembayaran">
+          <dl className="summary-list">
+            <div><dt>Harga</dt><dd>{formatPrice(order.price)}</dd></div>
+            {order.discount !== "0" && <div><dt>Diskon</dt><dd>−{formatPrice(order.discount)}</dd></div>}
+            <div className="summary-list__total"><dt>Total</dt><dd>{formatPrice(order.amount)}</dd></div>
+          </dl>
+          {order.status === "PENDING" && (
+            <div className="editor-fields">
+              <p role="status">{checking ? "Memeriksa status pembayaran…" : "Pembayaran belum terverifikasi. Jika Anda sudah membayar, status akan diperbarui otomatis setelah Midtrans mengonfirmasi."}</p>
+              {order.payment.attempt?.expiresAt && <p className="field-hint">Bayar sebelum {formatDateTime(order.payment.attempt.expiresAt)}.</p>}
+              {payment.error?.code === "EMAIL_NOT_VERIFIED" ? <VerificationNotice email={session?.user?.email} />
+                : payment.error && <p className="field-error" role="alert">{errorMessage(payment.error) || payment.error.message}</p>}
+              <div className="detail-actions">
+                <button type="button" className="button button--forest" onClick={pay} disabled={payment.busy}>{payment.busy ? "Membuka pembayaran…" : "Lanjutkan pembayaran"}</button>
+                <button type="button" className="button button--outline" onClick={refreshStatus} disabled={checking}><RefreshCw size={16} aria-hidden="true" /> Cek status</button>
+              </div>
+            </div>
+          )}
+          {order.status === "PAID" && (
+            <div className="editor-fields">
+              <p role="status">Pembayaran terverifikasi {formatDateTime(order.paidAt)}.</p>
+              {order.type === "EXTENSION" && order.extension && <p>Masa aktif diperpanjang hingga {formatDateTime(order.extension.newExpiredAt)}.</p>}
+              {order.type === "EXTENSION" && !order.extension && <p className="field-hint">Perpanjangan sedang ditinjau admin.</p>}
+              {order.invitation && order.invitation.status !== "PURGED" && order.invitation.status !== "REVOKED" && (
+                <Link className="button button--forest" href={`/editor/${order.invitation.id}`}>Buka editor undangan</Link>
+              )}
+            </div>
+          )}
+          {["FAILED", "EXPIRED", "CANCELLED"].includes(order.status) && (
+            <p>Pesanan ini tidak dapat dibayar lagi. <Link href="/template">Buat pesanan baru</Link>.</p>
+          )}
+        </section>
+        {order.invoiceAvailable && <Invoice orderId={order.id} />}
+        <section id="refund" className="editor-panel" aria-labelledby="refund-title">
+          <h2 id="refund-title">Refund</h2>
+          {order.refunds.length > 0 && (
+            <ul className="history-list">
+              {order.refunds.map((refund) => (
+                <li key={refund.id}>
+                  <Link href={`/refund/${refund.id}`}>{formatPrice(refund.approvedAmount ?? refund.requestedAmount)}</Link>
+                  <StatusBadge status={refund.status} labels={refundStatusLabels} /> <span>{formatDateTime(refund.createdAt)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {order.status === "PAID" && <RefundRequest order={order} onDone={() => { setData(null); reload(); }} />}
+          {order.status !== "PAID" && order.refunds.length === 0 && <p className="field-hint">Refund hanya untuk pesanan yang sudah lunas.</p>}
+        </section>
+      </div>
+    </main>
+  );
+}
+
+export function RefundDetail({ refundId }) {
+  const { status } = useSession();
+  const { data, error, loading } = useApi(`refunds/${refundId}`);
+  if (status !== "signed-in" && status !== "loading") return <SignInRequired />;
+  if (error) return <main className="shell text-page"><p role="alert">{errorMessage(error)}</p></main>;
+  if (loading || !data) return <main className="shell text-page"><p role="status">Memuat refund…</p></main>;
+  return (
+    <main className="shell order-page">
+      <Link className="back-link" href="/dashboard?view=orders"><ArrowLeft size={21} aria-hidden="true" /><span>Pesanan saya</span></Link>
+      <header className="workspace-heading">
+        <div>
+          <p className="eyebrow">Refund · {data.orderReference}</p>
+          <h1 className="serif-heading">{data.templateName}</h1>
+          <p>Paket {data.bundleName} · diajukan {formatDateTime(data.createdAt)}</p>
+        </div>
+        <StatusBadge status={data.status} labels={refundStatusLabels} />
+      </header>
+      <section className="editor-panel">
+        <dl className="summary-list">
+          <div><dt>Dibayar</dt><dd>{formatPrice(data.paidAmount)}</dd></div>
+          <div><dt>Diajukan</dt><dd>{formatPrice(data.requestedAmount)}</dd></div>
+          {data.approvedAmount && <div className="summary-list__total"><dt>Disetujui</dt><dd>{formatPrice(data.approvedAmount)}</dd></div>}
+        </dl>
+        <p><strong>Alasan:</strong> {data.reason}</p>
+        {data.decisionNote && <p><strong>Catatan admin:</strong> {data.decisionNote}</p>}
+        {data.processedAt && <p className="field-hint">Diproses {formatDateTime(data.processedAt)}.</p>}
+      </section>
+    </main>
+  );
+}

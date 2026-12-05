@@ -3,7 +3,3 @@ export const DEMO_WEDDING_IMAGE = {
   alt: "Ilustrasi lanskap senja dengan dua lengkung undangan",
 };
 
-export const DEMO_AUDIO = {
-  id: "ambient-demo",
-  src: "/audio/ambient-demo.wav",
-};

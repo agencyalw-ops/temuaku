@@ -1,12 +1,15 @@
 import Image from "next/image";
 import { formatDate } from "@/lib/templates";
 
+// Approved CSS invitation art. A template thumbnail from the catalog (or a draft photo) fills the card when available.
 export function InvitationCard({ template, draft, collection = false, className = "" }) {
-  const names = [draft?.partnerOne ?? template.couple[0], draft?.partnerTwo ?? template.couple[1]];
+  const couple = template.couple ?? [];
+  const names = [draft?.partnerOne ?? couple[0], draft?.partnerTwo ?? couple[1]];
+  const photo = draft?.photo || template.thumbnailUrl || "";
 
   return (
-    <div className={`invitation-art motif-${template.motif} ${collection ? "invitation-art--collection" : ""} ${draft?.photo ? "invitation-art--photo" : ""} ${className}`}>
-      {draft?.photo && <Image src={draft.photo} alt="" fill sizes="(max-width: 640px) 90vw, 420px" unoptimized />}
+    <div className={`invitation-art motif-${template.motif} ${collection ? "invitation-art--collection" : ""} ${photo ? "invitation-art--photo" : ""} ${className}`}>
+      {photo && <Image src={photo} alt="" fill sizes="(max-width: 640px) 90vw, 420px" unoptimized />}
       <div className="invitation-art__frame" />
       {!collection && <span className="invitation-art__ornament" aria-hidden="true">✦</span>}
       <div className="invitation-art__copy">
