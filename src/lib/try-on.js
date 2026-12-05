@@ -193,7 +193,10 @@ export function buildTryOnDocument(shell, fields, values, photos) {
     }
   }
   const gallery = fields.filter((field) => field.type === "images").flatMap((field) => photos[field.key] ?? []);
-  const galleryUrls = gallery.length ? gallery : defaults.gallery ?? [];
+  // The sample gallery shows the template's design images: a design photo the visitor replaced is replaced there too.
+  const replaced = new Map(fields.filter((field) => field.designSlot && photos[field.key]?.[0] && defaults.photos?.[field.key])
+    .map((field) => [defaults.photos[field.key], photos[field.key][0]]));
+  const galleryUrls = gallery.length ? gallery : (defaults.gallery ?? []).map((url) => replaced.get(url) ?? url);
   return html
     .replace(/@@tmk:t:([a-z][a-z0-9_]*)@@/g, (_, key) => escapeHtml(text[key] ?? ""))
     .replace(/@@tmk:event_date_iso@@/g, () => escapeHtml(eventDate ?? defaults.eventDateIso ?? ""))

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeft, Eye, Images, PenLine, RotateCcw, ShoppingBag, Upload, X } from "lucide-react";
+import { ArrowLeft, Eye, Images, Maximize2, Minimize2, PenLine, RotateCcw, ShoppingBag, Upload, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { photoTypes } from "@/lib/upload";
 import {
@@ -21,7 +21,7 @@ function filled(values) {
   return Object.fromEntries(Object.entries(values).filter(([, value]) => value !== "" && value !== null && value !== undefined));
 }
 
-function PhotoField({ field, photos, remaining, onAdd, onRemove, busy, error }) {
+function PhotoField({ field, photos, fallback, remaining, onAdd, onRemove, busy, error }) {
   const max = field.type === "images" ? Math.min(field.maxItems ?? tryOnLimits.photos, photos.length + remaining) : 1;
   const canAdd = field.type === "images" ? photos.length < max : photos.length > 0 || remaining > 0;
   return (
@@ -38,6 +38,14 @@ function PhotoField({ field, photos, remaining, onAdd, onRemove, busy, error }) 
             </li>
           ))}
         </ul>
+      )}
+      {!photos.length && fallback && (
+        <figure className="photo-field__default">
+          {/* Design image of the template (Supabase public URL), shown as the current photo. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={fallback} alt="" width={88} height={88} />
+          <figcaption>Foto bawaan template</figcaption>
+        </figure>
       )}
       {canAdd && (
         <label className="upload-box">
@@ -70,6 +78,7 @@ export function TryOnEditor({ template, fields }) {
   const [busy, setBusy] = useState(false);
   const [shell, setShell] = useState({ data: null, error: null });
   const [previewHtml, setPreviewHtml] = useState(null);
+  const [fullView, setFullView] = useState(false);
   const urls = useRef(new Set());
 
   const contentFields = fields.filter((field) => !mediaFieldTypes.includes(field.type));
@@ -185,28 +194,50 @@ export function TryOnEditor({ template, fields }) {
     window.scrollTo({ top: 0, behavior: "instant" });
   }
 
+  // Full page: the invitation fills the screen under the Coba Edit header, which stays in place.
+  function toggleFullView(next) {
+    setFullView(next);
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }
+
+  const frame = (className) => previewHtml
+    ? <iframe className={className} srcDoc={previewHtml} title={`Pratinjau ${template.name}`} sandbox="allow-scripts" />
+    : <div className={`${className} phone-frame__empty`}>{shell.error ? shell.error.message : "Menyiapkan pratinjau…"}</div>;
+
   const remaining = tryOnLimits.photos - photos.length;
 
   return (
-    <main className="editor-shell">
+    <main className={fullView ? "editor-shell editor-shell--full" : "editor-shell"}>
       <div className="editor-toolbar">
         <header className="editor-header">
           <div><Link href={`/template/${slug}`} className="icon-button" aria-label="Kembali ke detail template"><ArrowLeft size={21} /></Link><h1>Coba Edit</h1></div>
           <div>
-            <button className="button button--outline editor-reset" type="button" aria-label="Hapus isian coba edit" disabled={busy || !loaded}
-              onClick={clearAll}>
-              <RotateCcw size={16} aria-hidden="true" /><span>Hapus isian</span>
-            </button>
+            {fullView ? (
+              <button className="button button--outline editor-reset" type="button" aria-label="Kembali ke editor" onClick={() => toggleFullView(false)}>
+                <Minimize2 size={16} aria-hidden="true" /><span>Kembali edit</span>
+              </button>
+            ) : (
+              <>
+                <button className="button button--outline editor-reset" type="button" aria-label="Lihat pratinjau satu halaman penuh"
+                  disabled={!previewHtml} onClick={() => toggleFullView(true)}>
+                  <Maximize2 size={16} aria-hidden="true" /><span>Lihat penuh</span>
+                </button>
+                <button className="button button--outline editor-reset" type="button" aria-label="Hapus isian coba edit" disabled={busy || !loaded}
+                  onClick={clearAll}>
+                  <RotateCcw size={16} aria-hidden="true" /><span>Hapus isian</span>
+                </button>
+              </>
+            )}
             <Link className="button button--forest" href={`/template/${slug}#paket`}><ShoppingBag size={16} aria-hidden="true" /> Pilih Paket</Link>
           </div>
         </header>
-        <div className="editor-view-switch" role="group" aria-label="Tampilan editor">
+        {!fullView && <div className="editor-view-switch" role="group" aria-label="Tampilan editor">
           <button type="button" aria-pressed={mobileView === "edit"} aria-controls="editor-panel" onClick={() => showMobileView("edit")}><PenLine size={17} aria-hidden="true" /> Editor</button>
           <button type="button" aria-pressed={mobileView === "preview"} aria-controls="editor-preview" onClick={() => showMobileView("preview")}><Eye size={18} aria-hidden="true" /> Pratinjau</button>
-        </div>
+        </div>}
         <p className="notice editor-status" role="status">{notice}</p>
       </div>
-      <div className="editor-workspace" data-mobile-view={mobileView}>
+      {fullView ? <div className="try-on-full">{frame("try-on-full__frame")}</div> : <div className="editor-workspace" data-mobile-view={mobileView}>
         <nav className="editor-nav" aria-label="Bagian coba edit">
           {visibleGroups.map(({ id, label, icon: Icon }) => (
             <button key={id} type="button" onClick={() => setGroup(id)} aria-pressed={currentGroup.id === id}>
@@ -230,9 +261,10 @@ export function TryOnEditor({ template, fields }) {
             <div className="editor-fields">
               {photoFields.map((field) => (
                 <PhotoField key={field.key} field={field} photos={photos.filter((photo) => photo.field === field.key)} remaining={remaining}
+                  fallback={field.designSlot ? shell.data?.defaults?.photos?.[field.key] : null}
                   onAdd={addPhoto} onRemove={removePhoto} busy={busy || !loaded} error={photoErrors[field.key]} />
               ))}
-              <p className="field-hint">Foto tetap di perangkat ini dan dikecilkan untuk pratinjau. Musik bisa ditambahkan setelah membeli.</p>
+              <p className="field-hint">Semua foto template bisa diganti; yang tidak diganti memakai foto bawaan. Foto tetap di perangkat ini dan dikecilkan untuk pratinjau. Musik bisa ditambahkan setelah membeli.</p>
             </div>
           )}
           <p className="field-hint">
@@ -243,15 +275,16 @@ export function TryOnEditor({ template, fields }) {
         </section>
         <aside id="editor-preview" className="editor-preview" aria-label="Pratinjau coba edit">
           <div className="phone-frame">
-            {previewHtml
-              ? <iframe className="phone-frame__screen" srcDoc={previewHtml} title={`Pratinjau ${template.name}`} sandbox="allow-scripts" />
-              : <div className="phone-frame__screen phone-frame__empty">{shell.error ? shell.error.message : "Menyiapkan pratinjau…"}</div>}
+            {frame("phone-frame__screen")}
             <span aria-hidden="true" className="phone-camera" />
           </div>
           <p className="field-hint">Bagian yang belum diisi memakai contoh. Pratinjau dibuat di perangkat ini.</p>
+          <button type="button" className="button button--outline" disabled={!previewHtml} onClick={() => toggleFullView(true)}>
+            <Maximize2 size={16} aria-hidden="true" /> Lihat satu halaman penuh
+          </button>
           <Link className="text-link" href={`/template/${slug}#paket`}>Lanjut pilih paket</Link>
         </aside>
-      </div>
+      </div>}
     </main>
   );
 }
