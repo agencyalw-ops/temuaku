@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
-import { ArrowLeft, Check, CirclePlay } from "lucide-react";
+import { ArrowLeft, Check, CirclePlay, PenLine } from "lucide-react";
 import { FavoriteButton } from "@/components/favorite-button";
 import { ShareButton } from "@/components/share-button";
 import { BundlePicker, TemplateDetailGallery } from "@/components/template-detail";
@@ -78,6 +78,7 @@ async function TemplateDetails({ params }) {
           </>}
           <div className="detail-actions">
             <Link className="button button--outline" href={`/template/${template.slug}/preview`}><CirclePlay size={18} />Lihat Preview</Link>
+            {Array.isArray(detail.fields) && <Link className="button button--outline" href={`/template/${template.slug}/coba`}><PenLine size={18} />Coba Edit</Link>}
           </div>
           <BundlePicker template={template} bundles={detail.bundles} />
         </div>

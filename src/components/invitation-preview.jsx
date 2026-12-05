@@ -19,6 +19,7 @@ export function TemplateDemoPreview({ template, src }) {
         </Link>
         <span className="preview-toolbar__label">Preview template · data contoh</span>
         <span className="preview-toolbar__title">{template.name}</span>
+        <Link className="text-link preview-toolbar__editor" href={`${detail}/coba`}>Coba Edit</Link>
         <Link className="text-link preview-toolbar__editor" href={`${detail}#paket`}>Pilih Paket</Link>
         <div className="preview-toolbar__share">
           <ShareButton title={template.name} href={`${detail}/preview`} />

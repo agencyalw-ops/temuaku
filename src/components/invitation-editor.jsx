@@ -8,7 +8,9 @@ import { ApiError, apiFetch, errorMessage, newIdempotencyKey, useApi } from "@/l
 import { formatBytes, formatDateTime } from "@/lib/templates";
 import { useSession } from "@/lib/supabase";
 import { musicTypes, photoTypes, uploadToSignedUrl } from "@/lib/upload";
+import { clearTryOn, readTryOnPhotos, readTryOnValues } from "@/lib/try-on";
 import { SignInRequired } from "./account";
+import { FieldInput, labelOf, mediaFieldTypes, prettify } from "./editor-fields";
 import { VerificationNotice } from "./checkout";
 import { ShareButton } from "./share-button";
 
@@ -18,22 +20,9 @@ const groups = [
   { id: "sections", label: "Bagian", icon: LayoutTemplate },
   { id: "publish", label: "Terbitkan", icon: Globe2 },
 ];
-const mediaFieldTypes = ["image", "images", "audio"];
 const sectionLabels = { opening: "Pembuka", cover: "Sampul", couple: "Mempelai", event: "Acara", gallery: "Galeri", music: "Musik", story: "Cerita", closing: "Penutup", maps: "Peta", countdown: "Hitung mundur" };
 
 const without = (object, key) => Object.fromEntries(Object.entries(object).filter(([name]) => name !== key));
-const prettify = (key) => key.replace(/[_-]+/g, " ").replace(/^\w/, (letter) => letter.toUpperCase());
-const labelOf = (field) => (field.label && field.label !== field.key ? field.label : prettify(field.key));
-const jakartaOffset = 7 * 3600 * 1000;
-function toLocalInput(value) {
-  const time = Date.parse(value ?? "");
-  return Number.isFinite(time) ? new Date(time + jakartaOffset).toISOString().slice(0, 16) : "";
-}
-function locationParts(value) {
-  if (!value) return { venue: "", address: "" };
-  if (typeof value === "string") return { venue: value, address: "" };
-  return { venue: value.venue ?? value.label ?? "", address: value.address ?? "" };
-}
 
 function MediaThumb({ item, onRemove, disabled }) {
   return (
@@ -103,6 +92,7 @@ export function InvitationEditor({ invitationId }) {
   const [published, setPublished] = useState(null);
   const [lastError, setLastError] = useState(null);
   const [publishKey, setPublishKey] = useState(null);
+  const [tryOn, setTryOn] = useState(null);
 
   // Server state wins whenever a fresh editor payload arrives (initial load, reload after a conflict).
   const state = server ?? editor.data;
@@ -118,6 +108,18 @@ export function InvitationEditor({ invitationId }) {
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
+
+  // "Coba edit" values kept on this device for the same template (before purchase) can be taken over once.
+  const templateSlug = state?.template?.slug;
+  useEffect(() => {
+    if (!templateSlug) return undefined;
+    let active = true;
+    const saved = readTryOnValues(templateSlug);
+    readTryOnPhotos(templateSlug).catch(() => []).then((photos) => {
+      if (active && (Object.keys(saved?.values ?? {}).length || photos.length)) setTryOn({ values: saved?.values ?? {}, photos, status: "offer" });
+    });
+    return () => { active = false; };
+  }, [templateSlug]);
 
   // Signed preview link for the saved revision (refreshed after each save).
   useEffect(() => {
@@ -229,6 +231,11 @@ export function InvitationEditor({ invitationId }) {
     }
     const base = await ensureSaved();
     if (!base) return;
+    await uploadMedia(field, file, base);
+  }
+
+  // Uploads one file into a field on top of the given editor state. Returns the newest editor state, or null on failure.
+  async function uploadMedia(field, file, base) {
     const replaceMediaId = field.type === "images" ? undefined : (typeof base.values[field.key] === "string" ? base.values[field.key] : undefined);
     const set = (patch) => setUploads((current) => ({ ...current, [field.key]: { ...current[field.key], ...patch } }));
     set({ name: file.name, file, field, progress: 0, status: "uploading", message: "" });
@@ -242,20 +249,58 @@ export function InvitationEditor({ invitationId }) {
       const { data: done } = await apiFetch(`invitations/${invitationId}/media/complete`, { method: "POST", body: { sessionId } });
       sessionId = null;
       setUploads((current) => without(current, field.key));
+      const fresh = (await apiFetch(`invitations/${invitationId}/editor`)).data;
       if (replaceMediaId) {
-        await reloadLatest();
-      } else {
-        // New media is attached to the invitation; put its id into the field at the revision returned by complete.
-        const fresh = (await apiFetch(`invitations/${invitationId}/editor`)).data;
-        const nextValue = field.type === "images" ? [...(Array.isArray(fresh.values[field.key]) ? fresh.values[field.key] : []), done.media.id] : done.media.id;
-        await save({ ...fresh.values, [field.key]: nextValue }, fresh.sectionPreferences, fresh.revision);
+        applyServer(fresh);
         mediaList.reload();
+        return fresh;
       }
+      // New media is attached to the invitation; put its id into the field at the revision returned by complete.
+      const nextValue = field.type === "images" ? [...(Array.isArray(fresh.values[field.key]) ? fresh.values[field.key] : []), done.media.id] : done.media.id;
+      const saved = await save({ ...fresh.values, [field.key]: nextValue }, fresh.sectionPreferences, fresh.revision);
+      mediaList.reload();
+      return saved;
     } catch (error) {
       if (sessionId) apiFetch(`invitations/${invitationId}/media/uploads/${sessionId}`, { method: "DELETE" }).catch(() => {});
       const message = error instanceof ApiError ? error.message : "Upload terputus. Periksa koneksi lalu coba lagi.";
       set({ status: "failed", message });
+      return null;
     }
+  }
+
+  // Takes over the "Coba edit" values of this device: text fields of the manifest first (one save), then the original
+  // photos through the normal media upload, within the bundle's photo limit. The local copy is removed afterwards.
+  async function applyTryOn() {
+    if (!tryOn || !editable) return;
+    setTryOn({ ...tryOn, status: "busy" });
+    const known = new Map(state.fields.map((field) => [field.key, field]));
+    const taken = Object.fromEntries(Object.entries(tryOn.values).filter(([key]) => known.has(key) && !mediaFieldTypes.includes(known.get(key).type)));
+    let base = await save({ ...values, ...taken }, prefs);
+    let skipped = 0;
+    let failed = 0;
+    if (base && mediaEditable) {
+      let room = base.limits.maxPhotos - base.limits.photosUsed;
+      for (const photo of tryOn.photos) {
+        const field = known.get(photo.field);
+        const file = photo.original instanceof Blob ? new File([photo.original], photo.name || "foto", { type: photo.original.type }) : null;
+        if (!field || !["image", "images"].includes(field.type) || !file || !photoTypes.includes(file.type)) { skipped++; continue; }
+        const replacing = field.type === "image" && typeof base.values[field.key] === "string";
+        if (!replacing && room <= 0) { skipped++; continue; }
+        const next = await uploadMedia(field, file, base);
+        if (!next) { failed++; break; }
+        base = next;
+        if (!replacing) room--;
+      }
+    } else if (base) {
+      skipped = tryOn.photos.length;
+    }
+    if (!base || failed) {
+      setTryOn({ ...tryOn, status: "offer" });
+      return;
+    }
+    await clearTryOn(templateSlug).catch(() => {});
+    setTryOn(null);
+    setNotice(skipped ? `Isian coba edit dipakai. ${skipped} foto tidak dipindahkan (batas paket atau slot tidak tersedia).` : "Isian coba edit dipakai dan tersimpan.");
   }
 
   async function removeMedia(item) {
@@ -312,51 +357,8 @@ export function InvitationEditor({ invitationId }) {
   }
 
   function input(field) {
-    const key = field.key;
-    const error = fieldErrors[`personalization.${key}`];
-    const common = { "aria-invalid": Boolean(error), "aria-describedby": error ? `${key}-error` : undefined };
-    const label = <>{labelOf(field)}{field.required && " *"}</>;
-    const message = error && <span id={`${key}-error`} className="field-error">{error}</span>;
-    const value = values[key];
-    if (field.type === "location") {
-      const parts = locationParts(value);
-      const update = (patch) => {
-        const next = { ...parts, ...patch };
-        setValue(key, next.venue.trim() ? { venue: next.venue, ...(next.address.trim() && { address: next.address }) } : "");
-      };
-      return (
-        <fieldset key={key} className="editor-fields">
-          <legend className="editor-field">{label}</legend>
-          <label className="editor-field">Nama tempat<input value={parts.venue} maxLength={150} onChange={(event) => update({ venue: event.target.value })} {...common} /></label>
-          <label className="editor-field">Alamat<input value={parts.address} maxLength={300} onChange={(event) => update({ address: event.target.value })} /></label>
-          {message}
-        </fieldset>
-      );
-    }
-    if (field.type === "boolean") {
-      return (
-        <label key={key} className="editor-field editor-field--check">
-          <input type="checkbox" checked={value === true} onChange={(event) => setValue(key, event.target.checked)} {...common} />{label}{message}
-        </label>
-      );
-    }
-    if (field.type === "textarea") {
-      return <label key={key} className="editor-field">{label}<textarea rows={5} maxLength={field.maxLength ?? 2000} value={value ?? ""} onChange={(event) => setValue(key, event.target.value)} {...common} />{message}</label>;
-    }
-    if (field.type === "datetime") {
-      return (
-        <label key={key} className="editor-field">{label}
-          <input type="datetime-local" value={toLocalInput(value)} onChange={(event) => setValue(key, event.target.value ? `${event.target.value}:00+07:00` : "")} {...common} />
-          <small className="field-hint">Waktu Indonesia Barat (WIB)</small>{message}
-        </label>
-      );
-    }
-    return (
-      <label key={key} className="editor-field">{label}
-        <input type={field.type === "date" ? "date" : "text"} value={typeof value === "string" ? value : ""} maxLength={field.type === "text" ? field.maxLength ?? 2000 : undefined}
-          onChange={(event) => setValue(key, event.target.value)} {...common} />{message}
-      </label>
-    );
+    return <FieldInput key={field.key} field={field} value={values[field.key]} error={fieldErrors[`personalization.${field.key}`]}
+      onChange={(value) => setValue(field.key, value)} />;
   }
 
   const issues = Object.entries(state.completeness.issues ?? {});
@@ -393,6 +395,18 @@ export function InvitationEditor({ invitationId }) {
           </div>
         )}
         {!editable && <p className="notice editor-status">{state.actions.edit.message}</p>}
+        {tryOn && editable && (
+          <div className="notice-box" role="status">
+            <p>Ada isian dari <strong>Coba edit</strong> template ini di perangkat ini
+              {tryOn.photos.length ? ` (${tryOn.photos.length} foto)` : ""}. Pakai untuk mengisi undangan? Isian yang sama di sini akan diganti.</p>
+            <div className="detail-actions">
+              <button type="button" className="button button--forest" onClick={applyTryOn} disabled={busy || stale || tryOn.status === "busy"}>
+                {tryOn.status === "busy" ? "Memindahkan…" : "Pakai isian"}
+              </button>
+              <button type="button" className="button button--outline" onClick={() => setTryOn(null)} disabled={tryOn.status === "busy"}>Nanti saja</button>
+            </div>
+          </div>
+        )}
       </div>
       <div className="editor-workspace" data-mobile-view={mobileView}>
         <nav className="editor-nav" aria-label="Bagian editor">
