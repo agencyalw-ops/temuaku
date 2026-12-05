@@ -1,8 +1,9 @@
 "use client";
 
-// "Coba edit" before purchase. Everything stays on this device: text values in localStorage, photos in IndexedDB
-// (a small copy for the preview and the original file for the real editor after purchase). The backend only renders
-// the preview and stores nothing (POST /api/catalog/templates/[slug]/try-on).
+// "Coba edit" before purchase. Everything happens in the browser and nothing the visitor types or picks is sent to the
+// server: text values stay in localStorage, photos in IndexedDB (a small copy for the preview and the original file for
+// the real editor after purchase). The backend only supplies the template once, with markers in place of every value
+// (GET /api/catalog/templates/[slug]/try-on); buildTryOnDocument fills them in here, escaped.
 import { apiUrl } from "./config";
 
 const valuesKey = (slug) => `temuaku:coba:v1:${slug}`;
@@ -115,23 +116,92 @@ export class TryOnError extends Error {
   }
 }
 
-// Renders the demo with the visitor's values. photos: { field: [data URL] }. Returns the HTML document.
-export async function renderTryOn(slug, { values, photos }, signal) {
+// The template with markers and its sample values: { html, defaults }. Carries no visitor data.
+export async function loadTryOnShell(slug, signal) {
   if (!apiUrl) throw new TryOnError(0, "NOT_CONFIGURED", "Layanan belum dikonfigurasi.");
   let response;
   try {
-    response = await fetch(`${apiUrl}/api/catalog/templates/${encodeURIComponent(slug)}/try-on`, {
-      method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify({ values, photos }), signal,
-    });
+    response = await fetch(`${apiUrl}/api/catalog/templates/${encodeURIComponent(slug)}/try-on`, { headers: { Accept: "application/json" }, signal });
   } catch (error) {
     if (error?.name === "AbortError") throw error;
-    throw new TryOnError(0, "NETWORK", "Pratinjau tidak dapat dimuat. Periksa koneksi lalu coba lagi.");
+    throw new TryOnError(0, "NETWORK", "Template tidak dapat dimuat. Periksa koneksi lalu coba lagi.");
   }
   const json = await response.json().catch(() => null);
   if (!response.ok || typeof json?.data?.html !== "string") {
     throw new TryOnError(response.status, json?.error?.code ?? "UNAVAILABLE",
-      response.status === 429 ? "Terlalu sering memperbarui pratinjau. Tunggu sebentar." : json?.error?.message ?? "Pratinjau sedang tidak tersedia.");
+      response.status === 429 ? "Terlalu sering memuat. Tunggu sebentar lalu muat ulang." : json?.error?.message ?? "Coba edit sedang tidak tersedia.");
   }
-  return json.data.html;
+  return json.data;
+}
+
+const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]);
+const dateFormat = new Intl.DateTimeFormat("id-ID", { dateStyle: "long", timeZone: "UTC" });
+const dateTimeFormat = new Intl.DateTimeFormat("id-ID", { dateStyle: "long", timeStyle: "short", timeZone: "Asia/Jakarta" });
+
+function locationLabel(value) {
+  if (typeof value === "string") return value.trim();
+  const venue = value?.venue?.trim();
+  if (!venue) return "";
+  return value.address?.trim() ? `${venue}, ${value.address.trim()}` : venue;
+}
+
+function mapsLink(label) {
+  const url = new URL("https://www.google.com/maps/search/");
+  url.searchParams.set("api", "1");
+  url.searchParams.set("query", label);
+  return url.href;
+}
+
+// Text shown for a field value, like the server renderer (null: empty or invalid, the sample stays).
+function display(field, value) {
+  if (value === undefined || value === null || value === "") return null;
+  switch (field.type) {
+    case "date": {
+      const time = Date.parse(value);
+      return /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(time) ? dateFormat.format(new Date(time)) : null;
+    }
+    case "datetime": {
+      const time = Date.parse(value);
+      return Number.isFinite(time) ? dateTimeFormat.format(new Date(time)) : null;
+    }
+    case "location": return locationLabel(value) || null;
+    case "boolean": return value === true ? "Ya" : value === false ? "Tidak" : null;
+    default: return typeof value === "string" && value.trim() ? value.trim().slice(0, field.maxLength ?? 2000) : null;
+  }
+}
+
+// Fills the markers of the try-on template with the visitor's values (escaped) or the samples. photos: { field: [data URL] }.
+export function buildTryOnDocument(shell, fields, values, photos) {
+  const { html, defaults } = shell;
+  const text = {};
+  let eventDate = null;
+  let eventKey = null;
+  let maps = null;
+  let mapsKey = null;
+  for (const field of fields) {
+    if (["image", "images", "audio"].includes(field.type)) continue;
+    const shown = display(field, values[field.key]);
+    text[field.key] = shown ?? defaults.text?.[field.key] ?? "";
+    if (shown === null) continue;
+    if (field.type === "datetime" && (field.key === "event_date" || !eventKey)) {
+      eventDate = new Date(Date.parse(values[field.key])).toISOString();
+      eventKey = field.key;
+    }
+    if (field.type === "location" && (field.key === "event_location" || !mapsKey)) {
+      maps = mapsLink(shown);
+      mapsKey = field.key;
+    }
+  }
+  const gallery = fields.filter((field) => field.type === "images").flatMap((field) => photos[field.key] ?? []);
+  const galleryUrls = gallery.length ? gallery : defaults.gallery ?? [];
+  return html
+    .replace(/@@tmk:t:([a-z][a-z0-9_]*)@@/g, (_, key) => escapeHtml(text[key] ?? ""))
+    .replace(/@@tmk:event_date_iso@@/g, () => escapeHtml(eventDate ?? defaults.eventDateIso ?? ""))
+    .replace(/@@tmk:maps@@/g, () => escapeHtml(maps ?? defaults.maps ?? "#"))
+    .replace(/src="@@tmk:p:([a-z][a-z0-9_]*)@@"/g, (_, key) => {
+      const url = photos[key]?.[0] ?? defaults.photos?.[key];
+      return url ? `src="${escapeHtml(url)}"` : 'hidden=""';
+    })
+    .replace(/<img src="@@tmk:gallery@@"([^>]*)>/g, (_, rest) => galleryUrls.map((url) => `<img src="${escapeHtml(url)}"${rest}>`).join(""))
+    .replace(/@@tmk:[a-z0-9_:]*@@/g, "");
 }

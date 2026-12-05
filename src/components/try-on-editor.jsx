@@ -5,8 +5,8 @@ import { ArrowLeft, Eye, Images, PenLine, RotateCcw, ShoppingBag, Upload, X } fr
 import { useEffect, useMemo, useRef, useState } from "react";
 import { photoTypes } from "@/lib/upload";
 import {
-  blobToDataUrl, clearTryOn, deleteTryOnPhoto, previewCopy, putTryOnPhoto, readTryOnPhotos, readTryOnValues, renderTryOn,
-  saveTryOnValues, tryOnLimits,
+  blobToDataUrl, buildTryOnDocument, clearTryOn, deleteTryOnPhoto, loadTryOnShell, previewCopy, putTryOnPhoto, readTryOnPhotos,
+  readTryOnValues, saveTryOnValues, tryOnLimits,
 } from "@/lib/try-on";
 import { FieldInput, labelOf, mediaFieldTypes } from "./editor-fields";
 
@@ -14,9 +14,9 @@ const groups = [
   { id: "content", label: "Isian", icon: PenLine },
   { id: "photos", label: "Foto", icon: Images },
 ];
-const previewDelay = 700;
+const previewDelay = 400;
 
-// Values worth sending: empty strings and unchecked locations are left out so the template keeps its sample.
+// Values worth keeping: empty strings and unchecked locations are left out so the template keeps its sample.
 function filled(values) {
   return Object.fromEntries(Object.entries(values).filter(([, value]) => value !== "" && value !== null && value !== undefined));
 }
@@ -68,7 +68,8 @@ export function TryOnEditor({ template, fields }) {
   const [notice, setNotice] = useState("");
   const [photoErrors, setPhotoErrors] = useState({});
   const [busy, setBusy] = useState(false);
-  const [preview, setPreview] = useState({ html: null, loading: true, error: null });
+  const [shell, setShell] = useState({ data: null, error: null });
+  const [previewHtml, setPreviewHtml] = useState(null);
   const urls = useRef(new Set());
 
   const contentFields = fields.filter((field) => !mediaFieldTypes.includes(field.type));
@@ -101,28 +102,28 @@ export function TryOnEditor({ template, fields }) {
     };
   }, [slug]);
 
-  const payload = useMemo(() => {
+  // The template is loaded once, with markers instead of values. No visitor data is part of this request.
+  useEffect(() => {
+    const controller = new AbortController();
+    loadTryOnShell(slug, controller.signal).then(
+      (data) => setShell({ data, error: null }),
+      (error) => { if (error?.name !== "AbortError") setShell({ data: null, error }); },
+    );
+    return () => controller.abort();
+  }, [slug]);
+
+  const photoUrls = useMemo(() => {
     const byField = {};
     for (const photo of photos) (byField[photo.field] ??= []).push(photo.dataUrl);
-    return { values: filled(values), photos: byField };
-  }, [values, photos]);
+    return byField;
+  }, [photos]);
 
-  // Live preview: re-render shortly after the visitor stops typing. Older requests are cancelled.
+  // Live preview, built in the browser shortly after the visitor stops typing.
   useEffect(() => {
-    if (!loaded) return undefined;
-    const controller = new AbortController();
-    const timer = window.setTimeout(() => {
-      setPreview((current) => ({ ...current, loading: true }));
-      renderTryOn(slug, payload, controller.signal).then(
-        (html) => setPreview({ html, loading: false, error: null }),
-        (error) => { if (error?.name !== "AbortError") setPreview((current) => ({ ...current, loading: false, error })); },
-      );
-    }, previewDelay);
-    return () => {
-      window.clearTimeout(timer);
-      controller.abort();
-    };
-  }, [slug, payload, loaded]);
+    if (!loaded || !shell.data) return undefined;
+    const timer = window.setTimeout(() => setPreviewHtml(buildTryOnDocument(shell.data, fields, filled(values), photoUrls)), previewDelay);
+    return () => window.clearTimeout(timer);
+  }, [shell.data, fields, values, photoUrls, loaded]);
 
   function setValue(key, value) {
     const next = { ...values, [key]: value };
@@ -231,25 +232,23 @@ export function TryOnEditor({ template, fields }) {
                 <PhotoField key={field.key} field={field} photos={photos.filter((photo) => photo.field === field.key)} remaining={remaining}
                   onAdd={addPhoto} onRemove={removePhoto} busy={busy || !loaded} error={photoErrors[field.key]} />
               ))}
-              <p className="field-hint">Foto dikecilkan untuk pratinjau. Musik bisa ditambahkan setelah membeli.</p>
+              <p className="field-hint">Foto tetap di perangkat ini dan dikecilkan untuk pratinjau. Musik bisa ditambahkan setelah membeli.</p>
             </div>
           )}
           <p className="field-hint">
             {persistent
-              ? "Isian dan foto hanya disimpan di perangkat ini, tidak dikirim ke akun mana pun. Setelah membeli template ini, isian bisa dipakai di editor undangan."
+              ? "Isian dan foto hanya diproses dan disimpan di perangkat ini, tidak dikirim ke server. Setelah membeli template ini, Anda bisa memilih untuk memakainya di editor undangan."
               : "Penyimpanan perangkat tidak tersedia (mode privat?). Isian hanya bertahan selama halaman ini terbuka."}
           </p>
         </section>
         <aside id="editor-preview" className="editor-preview" aria-label="Pratinjau coba edit">
           <div className="phone-frame">
-            {preview.html
-              ? <iframe className="phone-frame__screen" srcDoc={preview.html} title={`Pratinjau ${template.name}`} sandbox="allow-scripts" />
-              : <div className="phone-frame__screen phone-frame__empty">{preview.error ? preview.error.message : "Menyiapkan pratinjau…"}</div>}
+            {previewHtml
+              ? <iframe className="phone-frame__screen" srcDoc={previewHtml} title={`Pratinjau ${template.name}`} sandbox="allow-scripts" />
+              : <div className="phone-frame__screen phone-frame__empty">{shell.error ? shell.error.message : "Menyiapkan pratinjau…"}</div>}
             <span aria-hidden="true" className="phone-camera" />
           </div>
-          <p className="field-hint" role="status">
-            {preview.error && preview.html ? preview.error.message : preview.loading && preview.html ? "Memperbarui pratinjau…" : "Bagian yang belum diisi memakai contoh."}
-          </p>
+          <p className="field-hint">Bagian yang belum diisi memakai contoh. Pratinjau dibuat di perangkat ini.</p>
           <Link className="text-link" href={`/template/${slug}#paket`}>Lanjut pilih paket</Link>
         </aside>
       </div>
