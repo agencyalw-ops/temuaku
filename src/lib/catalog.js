@@ -18,16 +18,24 @@ async function read(path) {
   return response.json();
 }
 
+// List endpoints always exist on a backend that serves the catalog: a 404 means NEXT_PUBLIC_API_URL points at a
+// deployment without /api/catalog, which is an outage, not an empty result.
+async function readList(path) {
+  const body = await read(path);
+  if (!body) throw new CatalogUnavailable("Endpoint katalog tidak ditemukan di " + apiUrl + ".");
+  return body;
+}
+
 export async function getCollection() {
   "use cache";
   cacheLife("minutes");
-  return (await read("collection")).data;
+  return (await readList("collection")).data;
 }
 
 export async function getCategories() {
   "use cache";
   cacheLife("minutes");
-  return (await read("categories")).data;
+  return (await readList("categories")).data;
 }
 
 // params: { page, limit, search, category, sort } (already validated by the caller).
@@ -35,7 +43,7 @@ export async function getTemplates(params) {
   "use cache";
   cacheLife("minutes");
   const query = new URLSearchParams(Object.entries(params).filter(([, value]) => value !== undefined && value !== ""));
-  return read("templates?" + query);
+  return readList("templates?" + query);
 }
 
 export async function getTemplate(slug) {
