@@ -1,8 +1,17 @@
 import Image from "next/image";
 import { formatDate } from "@/lib/templates";
 
-// Approved CSS invitation art. A template thumbnail from the catalog (or a draft photo) fills the card when available.
+// Catalog cards show the template as it looks on a phone: previewImageUrl is a mobile screenshot of the demo taken by
+// the backend, shown as is (top of the first screen, no added text). Drafts and templates without a screenshot use the
+// approved CSS invitation art, filled by the admin thumbnail (or a draft photo) when available.
 export function InvitationCard({ template, draft, collection = false, className = "" }) {
+  if (template.previewImageUrl && !draft) {
+    return (
+      <div className={`invitation-art invitation-art--shot ${className}`}>
+        <Image src={template.previewImageUrl} alt="" fill sizes="(max-width: 640px) 90vw, 420px" unoptimized />
+      </div>
+    );
+  }
   const couple = template.couple ?? [];
   const names = [draft?.partnerOne ?? couple[0], draft?.partnerTwo ?? couple[1]];
   const photo = draft?.photo || template.thumbnailUrl || "";
