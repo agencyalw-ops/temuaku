@@ -441,6 +441,7 @@ export function InvitationEditor({ invitationId }) {
                     onRetry={() => { const upload = uploads[field.key]; setUploads((current) => without(current, field.key)); startUpload(upload.field, upload.file); }} />
                 );
               }) : <p className="field-hint">Template ini tidak memiliki slot foto atau musik.</p>}
+              {mediaFields.some((field) => field.designSlot) && <p className="field-hint">Foto desain template (misalnya foto cover) boleh diganti; bila dikosongkan, foto bawaan template yang tampil.</p>}
               <p className="field-hint">Foto: {state.limits.photosUsed} dari {state.limits.maxPhotos} terpakai. Foto diubah ke WebP dan metadata lokasi dihapus otomatis.</p>
             </div>
           )}
