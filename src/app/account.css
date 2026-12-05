@@ -1,0 +1,61 @@
+/* User Backend PRD §17: states and forms added for the live customer app. Uses the approved tokens only. */
+.collection-status { padding-block: clamp(40px, 6vw, 80px); text-align: center; color: inherit; }
+.collection-status a { text-decoration: underline; text-underline-offset: .2em; }
+.catalog-pagination { display: flex; justify-content: center; gap: 10px; margin-top: 28px; }
+.field-error { color: #a1361b; font-size: .84rem; font-weight: 650; }
+.notice-box { display: grid; gap: 8px; justify-items: start; padding: 12px 14px; border: 1px solid #e6c9ae; border-radius: 10px; background: #fbeee2; color: #6f3417; font-size: .9rem; margin-block: 10px; }
+.status-badge--muted { background: #e8e6df; color: var(--muted); }
+
+.bundle-picker { display: grid; gap: 14px; margin-top: 30px; scroll-margin-top: 20px; }
+.bundle-picker h2 { font-size: 1.25rem; font-weight: 750; }
+.bundle-list { display: grid; gap: 10px; }
+.bundle-option { position: relative; display: grid; gap: 6px; padding: 14px 16px; border: 1px solid var(--border); border-radius: 10px; background: #fffbf5; cursor: pointer; font-weight: 500; }
+.bundle-option[data-selected="true"] { border-color: var(--foreground); box-shadow: 0 0 0 1px var(--foreground); }
+.bundle-option input { position: absolute; opacity: 0; pointer-events: none; }
+.bundle-option:has(input:focus-visible) { outline: 2px solid var(--teal-blue); outline-offset: 3px; }
+.bundle-option__head { display: flex; justify-content: space-between; gap: 12px; }
+.bundle-option__copy { color: var(--muted); font-size: .86rem; }
+.bundle-option .feature-list { font-size: .86rem; }
+
+.auth-page { max-width: 560px; }
+.auth-card { margin-top: 22px; padding: clamp(16px, 3vw, 28px); border: 1px solid var(--border); border-radius: 12px; background: #fffbf5; }
+.auth-card .button { width: 100%; }
+
+.checkout-page, .order-page { padding-block: clamp(22px, 4vw, 56px); display: grid; gap: 18px; }
+.checkout-layout { display: grid; grid-template-columns: minmax(180px, 320px) minmax(0, 1fr); gap: clamp(18px, 4vw, 48px); align-items: start; }
+.checkout-art .invitation-art { aspect-ratio: .72; border-radius: 14px; }
+.checkout-layout .editor-panel, .order-layout .editor-panel { display: grid; gap: 14px; }
+.voucher-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; }
+.summary-list { display: grid; gap: 6px; margin: 0; }
+.summary-list > div { display: flex; justify-content: space-between; gap: 12px; }
+.summary-list dd { margin: 0; font-weight: 650; }
+.summary-list__total { border-top: 1px solid var(--border); padding-top: 8px; font-size: 1.08rem; }
+.order-layout { display: grid; gap: 16px; max-width: 860px; }
+.invoice__head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.history-list { display: grid; gap: 8px; }
+.history-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.history-row { grid-template-columns: minmax(0, 1fr) auto; }
+.history-row:hover { border-color: #c9c2b4; }
+
+.upload-progress { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: .85rem; font-weight: 600; }
+.upload-progress progress { flex: 1 1 160px; height: 8px; accent-color: var(--deep-teal); }
+.upload-placeholder { display: grid; place-items: center; width: 88px; height: 88px; border-radius: 7px; background: #eee7db; font-size: .75rem; }
+.upload-list audio { max-width: 240px; }
+.editor-field--check { display: flex; align-items: center; gap: 9px; font-weight: 650; }
+.editor-field--check input { width: 20px; min-height: 20px; accent-color: var(--deep-teal); }
+.issue-list { display: grid; gap: 4px; margin-top: 6px; padding-left: 1.1em; list-style: disc; font-size: .88rem; }
+.published-link { display: grid; gap: 8px; justify-items: start; }
+.published-link a { overflow-wrap: anywhere; }
+.phone-frame__screen { display: block; width: 100%; aspect-ratio: .57; border: 0; border-radius: 24px; background: var(--background); }
+.phone-frame__empty { display: grid; place-items: center; padding: 20px; text-align: center; color: var(--muted); font-size: .85rem; }
+
+.invitation-preview-page--frame { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
+.preview-frame { flex: 1; width: 100%; border: 0; background: var(--background); }
+
+@media (max-width: 700px) {
+  .checkout-layout { grid-template-columns: minmax(0, 1fr); }
+  .checkout-art { max-width: 220px; }
+}
+@media print {
+  .site-header, footer, .back-link, .order-layout > :not(.invoice), .invoice__head .button, .workspace-heading { display: none !important; }
+}
