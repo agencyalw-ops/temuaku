@@ -15,7 +15,8 @@ import { ShareButton } from "./share-button";
 import { MobileNavigation, Wordmark } from "./site-navigation";
 
 const views = [
-  { id: "home", label: "Beranda", icon: House },
+  // On phones the site-wide bottom bar already has "Beranda" (the public homepage), so this tab reads "Ringkasan" there.
+  { id: "home", label: "Beranda", short: "Ringkasan", icon: House },
   { id: "invitations", label: "Undangan Saya", icon: LayoutTemplate },
   { id: "trash", label: "Sampah", icon: Trash2 },
   { id: "orders", label: "Pesanan", icon: Receipt },
@@ -207,8 +208,9 @@ export function Dashboard() {
   const router = useRouter();
   const params = useSearchParams();
   const { status } = useSession();
-  const initialView = views.some(({ id }) => id === params.get("view")) ? params.get("view") : "home";
-  const [activeView, setActiveView] = useState(initialView);
+  // The view lives in the URL (?view=…), so the mobile bottom bar and links can open any of them.
+  const activeView = views.some(({ id }) => id === params.get("view")) ? params.get("view") : "home";
+  const setActiveView = (view) => router.push(view === "home" ? "/dashboard" : `/dashboard?view=${view}`, { scroll: false });
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const { data, error, loading, reload } = useApi("dashboard");
@@ -219,7 +221,7 @@ export function Dashboard() {
     if (returningOrder && /^[0-9a-f-]{36}$/i.test(returningOrder)) router.replace(`/pesanan/${returningOrder}`);
   }, [returningOrder, router]);
 
-  if (status !== "signed-in" && status !== "loading") return <SignInRequired next="/dashboard" />;
+  if (status !== "signed-in" && status !== "loading") return <SignInRequired next={activeView === "home" ? "/dashboard" : `/dashboard?view=${activeView}`} />;
 
   async function run(invitation, action) {
     if (confirmations[action] && !window.confirm(confirmations[action])) return;
@@ -249,9 +251,10 @@ export function Dashboard() {
         <Wordmark />
         <MobileNavigation path="/dashboard" icon={UserRound} />
         <nav className="workspace-tabs" aria-label="Dashboard">
-          {views.map(({ id, label, icon: Icon }) => (
+          {views.map(({ id, label, short, icon: Icon }) => (
             <button key={id} type="button" aria-pressed={activeView === id} onClick={() => { setActiveView(id); setNotice(""); }}>
-              <Icon size={19} aria-hidden="true" />{label}
+              <Icon size={19} aria-hidden="true" />
+              {short ? <><span className="workspace-tabs__label">{label}</span><span className="workspace-tabs__short">{short}</span></> : label}
             </button>
           ))}
           <Link className="workspace-tabs__favorites" href="/template?favorit=1"><Heart size={19} aria-hidden="true" />Favorit</Link>

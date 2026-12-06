@@ -1,6 +1,8 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { ArrowRight, CirclePlay, Eye, Palette, PencilLine, Save } from "lucide-react";
 import { CollectionSection, EmotionalStatement, FinalCTA, HowItWorks } from "./landing-sections";
+import { MobileFeaturedSection, MobileFeaturedSkeleton } from "./mobile-featured";
 
 const benefits = [
   { label: "Pilihan desain", icon: Palette },
@@ -30,6 +32,9 @@ export function MobileHome() {
         ))}
       </ul>
       <CollectionSection id="koleksi-mobile" showSample />
+      <Suspense fallback={<MobileFeaturedSkeleton />}>
+        <MobileFeaturedSection />
+      </Suspense>
       <EmotionalStatement />
       <HowItWorks id="cara-kerja-mobile" />
       <FinalCTA />
