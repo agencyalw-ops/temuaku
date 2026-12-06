@@ -2,27 +2,26 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { Eye, EyeOff, LockKeyhole, Mail, UserRound, X } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { supabaseKey, supabaseUrl } from "@/lib/config";
 import { appOrigin, getSupabase, safeNext, useSession } from "@/lib/supabase";
 
-// Shown instead of private pages when nobody is signed in.
+// Shown instead of private pages when nobody is signed in: the sign-in card itself, so the visitor stays on this page.
 export function SignInRequired({ next }) {
   const { status } = useSession();
+  const [mode, setMode] = useState("login");
   const target = next ?? (typeof window === "undefined" ? "/dashboard" : window.location.pathname + window.location.search);
   if (status === "loading") return <main className="shell text-page"><p role="status">Memeriksa sesi…</p></main>;
   if (status === "unconfigured") {
     return <main className="shell text-page"><h1 className="serif-heading">Login belum tersedia</h1><p>Layanan akun belum dikonfigurasi untuk situs ini.</p></main>;
   }
   return (
-    <main className="shell text-page auth-page">
-      <h1 className="serif-heading">Masuk dulu</h1>
-      <p>Halaman ini hanya untuk pemilik akun. Masuk atau daftar untuk melanjutkan.</p>
-      <div className="detail-actions">
-        <Link className="button button--forest" href={`/masuk?next=${encodeURIComponent(safeNext(target))}`}>Masuk</Link>
-        <Link className="button button--outline" href={`/daftar?next=${encodeURIComponent(safeNext(target))}`}>Daftar</Link>
-      </div>
+    <main className="shell auth-screen">
+      <AuthPanel key={mode} mode={mode} next={target} onModeChange={setMode}
+        intro={mode === "login" ? "Halaman ini hanya untuk pemilik akun. Masuk untuk melanjutkan." : "Buat akun untuk melanjutkan."} />
     </main>
   );
 }
@@ -53,26 +52,54 @@ function authMessage(error) {
 }
 
 const copy = {
-  login: { title: "Masuk", action: "Masuk", intro: "Masuk untuk mengelola undangan dan pesanan Anda." },
-  register: { title: "Daftar", action: "Buat akun", intro: "Buat akun untuk membeli template dan menyunting undangan." },
+  login: { title: "Masuk ke akun Anda", action: "Masuk" },
+  register: { title: "Buat akun baru", action: "Daftar" },
   forgot: { title: "Lupa kata sandi", action: "Kirim tautan reset", intro: "Kami akan mengirim tautan untuk mengatur ulang kata sandi." },
   reset: { title: "Atur kata sandi baru", action: "Simpan kata sandi", intro: "Masukkan kata sandi baru untuk akun Anda." },
 };
 
-export function AuthForm({ mode }) {
+function GoogleMark() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
+      <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z" />
+      <path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" />
+      <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z" />
+      <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z" />
+    </svg>
+  );
+}
+
+// The sign-in / sign-up card. On its own page (/masuk, /daftar, …) the other mode is a link; inside the purchase dialog or a
+// private page (onModeChange given) it switches in place. After signing in the visitor goes to `next`.
+export function AuthPanel({ mode, next: target, onModeChange, intro, navigate = "replace" }) {
   const router = useRouter();
-  const next = safeNext(useSearchParams().get("next"));
+  const next = safeNext(target);
   const { status } = useSession();
   const [form, setForm] = useState({ email: "", password: "", fullName: "" });
   const [errors, setErrors] = useState({});
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const text = copy[mode];
   const supabase = getSupabase();
+  const left = useRef(false);
+  // Leaves once, whether the sign-in finished here or the session arrived from another tab.
+  const go = useCallback((href) => {
+    if (left.current) return;
+    left.current = true;
+    if (navigate === "push") router.push(href);
+    else router.replace(href);
+  }, [navigate, router]);
 
   useEffect(() => {
-    if ((mode === "login" || mode === "register") && status === "signed-in") router.replace(next);
-  }, [mode, status, next, router]);
+    if ((mode === "login" || mode === "register") && status === "signed-in") go(next);
+  }, [mode, status, next, go]);
+
+  function switchMode(other) {
+    setErrors({});
+    setNotice("");
+    onModeChange(other);
+  }
 
   function validate() {
     const found = {};
@@ -102,9 +129,9 @@ export function AuthForm({ mode }) {
         setNotice(authMessage(result.error));
         return;
       }
-      if (mode === "login") router.replace(next);
+      if (mode === "login") go(next);
       if (mode === "register") {
-        if (result.data.session) router.replace(next);
+        if (result.data.session) go(next);
         else setNotice("Akun dibuat. Buka email Anda dan klik tautan verifikasi untuk melanjutkan.");
       }
       // Same message whether or not the address exists, so the form does not reveal registered emails.
@@ -141,40 +168,87 @@ export function AuthForm({ mode }) {
     }
   }
 
-  if (!supabase) return <SignInRequired />;
-  if (mode === "reset" && status === "signed-out") {
-    return <main className="shell text-page auth-page"><h1 className="serif-heading">{text.title}</h1><p>Tautan reset sudah tidak berlaku. <Link href="/lupa-sandi">Minta tautan baru</Link>.</p></main>;
-  }
-
-  const input = (key, label, type, autoComplete) => (
-    <label className="editor-field">
-      {label}
-      <input type={type} value={form[key]} autoComplete={autoComplete} aria-invalid={Boolean(errors[key])} aria-describedby={errors[key] ? `${key}-error` : undefined}
-        onChange={(event) => setForm({ ...form, [key]: event.target.value })} />
-      {errors[key] && <span id={`${key}-error`} className="field-error">{errors[key]}</span>}
+  const input = (key, label, type, autoComplete, Icon, placeholder) => (
+    <label className="auth-field">
+      <span>{label}</span>
+      <span className="auth-field__control">
+        <Icon size={18} aria-hidden="true" />
+        <input type={key === "password" && showPassword ? "text" : type} value={form[key]} autoComplete={autoComplete} placeholder={placeholder}
+          aria-invalid={Boolean(errors[key])} aria-describedby={errors[key] ? `${mode}-${key}-error` : undefined}
+          onChange={(event) => setForm({ ...form, [key]: event.target.value })} />
+        {key === "password" && (
+          <button type="button" className="auth-field__toggle" onClick={() => setShowPassword(!showPassword)}
+            aria-label={showPassword ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"} aria-pressed={showPassword}>
+            {showPassword ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
+          </button>
+        )}
+      </span>
+      {errors[key] && <span id={`${mode}-${key}-error`} className="field-error">{errors[key]}</span>}
     </label>
   );
 
+  const other = mode === "login" ? "register" : "login";
+  const otherHref = `${other === "login" ? "/masuk" : "/daftar"}?next=${encodeURIComponent(next)}`;
+  const otherLabel = other === "login" ? "Masuk" : "Daftar";
+
   return (
-    <main className="shell text-page auth-page">
-      <h1 className="serif-heading">{text.title}</h1>
-      <p>{text.intro}</p>
-      <form className="auth-card editor-fields" onSubmit={submit} noValidate>
-        {mode === "register" && input("fullName", "Nama lengkap", "text", "name")}
-        {mode !== "reset" && input("email", "Email", "email", "email")}
-        {mode !== "forgot" && input("password", mode === "reset" ? "Kata sandi baru" : "Kata sandi", "password", mode === "login" ? "current-password" : "new-password")}
-        <p className="notice" role="status">{notice}</p>
-        <button className="button button--forest" type="submit" disabled={busy}>{busy ? "Memproses…" : text.action}</button>
-        {(mode === "login" || mode === "register") && <>
-          <button className="button button--outline" type="button" onClick={google} disabled={busy}>{mode === "register" ? "Daftar dengan Google" : "Masuk dengan Google"}</button>
-          <p className="field-hint">
-            {mode === "login"
-              ? <>Belum punya akun? <Link href={`/daftar?next=${encodeURIComponent(next)}`}>Daftar</Link> · <Link href="/lupa-sandi">Lupa kata sandi?</Link></>
-              : <>Sudah punya akun? <Link href={`/masuk?next=${encodeURIComponent(next)}`}>Masuk</Link></>}
-          </p>
-        </>}
-      </form>
-    </main>
+    <form className="auth-panel" onSubmit={submit} noValidate>
+      <h2 className="auth-panel__title">{text.title}</h2>
+      {(intro ?? text.intro) && <p className="auth-panel__intro">{intro ?? text.intro}</p>}
+      {mode === "register" && input("fullName", "Nama lengkap", "text", "name", UserRound, "Masukkan nama Anda")}
+      {mode !== "reset" && input("email", "Alamat email", "email", "email", Mail, "Masukkan email Anda")}
+      {mode !== "forgot" && input("password", mode === "reset" ? "Kata sandi baru" : "Kata sandi", "password",
+        mode === "login" ? "current-password" : "new-password", LockKeyhole, mode === "login" ? "Masukkan kata sandi" : "Minimal 8 karakter")}
+      {mode === "login" && <Link className="auth-panel__forgot" href="/lupa-sandi">Lupa kata sandi?</Link>}
+      {notice && <p className="auth-panel__notice" role="status">{notice}</p>}
+      <button className="button button--forest auth-panel__submit" type="submit" disabled={busy}>{busy ? "Memproses…" : text.action}</button>
+      {(mode === "login" || mode === "register") && <>
+        <p className="auth-panel__divider"><span>atau</span></p>
+        <button className="auth-panel__google" type="button" onClick={google} disabled={busy}><GoogleMark /> Lanjutkan dengan Google</button>
+        <p className="auth-panel__switch">
+          {mode === "login" ? "Belum punya akun? " : "Sudah punya akun? "}
+          {onModeChange
+            ? <button type="button" onClick={() => switchMode(other)}>{otherLabel}</button>
+            : <Link href={otherHref}>{otherLabel}</Link>}
+        </p>
+      </>}
+    </form>
+  );
+}
+
+export function AuthForm({ mode }) {
+  const next = safeNext(useSearchParams().get("next"));
+  const { status } = useSession();
+  if (!getSupabase()) return <SignInRequired />;
+  if (mode === "reset" && status === "signed-out") {
+    return <main className="shell text-page auth-page"><h1 className="serif-heading">{copy.reset.title}</h1><p>Tautan reset sudah tidak berlaku. <Link href="/lupa-sandi">Minta tautan baru</Link>.</p></main>;
+  }
+  return <main className="shell auth-screen"><AuthPanel mode={mode} next={next} /></main>;
+}
+
+// Opened by "Beli" when nobody is signed in: sign in or sign up here, then continue to `next` (the checkout). Rendered on
+// <body> so the page's own typography does not reach it.
+export function AuthDialog({ open, next, onClose }) {
+  if (!open) return null;
+  return createPortal(<AuthDialogBox next={next} onClose={onClose} />, document.body);
+}
+
+function AuthDialogBox({ next, onClose }) {
+  const ref = useRef(null);
+  const [mode, setMode] = useState("login");
+  useEffect(() => {
+    const dialog = ref.current;
+    if (!dialog.open) dialog.showModal();
+    return () => dialog.close();
+  }, []);
+  return (
+    <dialog ref={ref} className="auth-dialog" aria-label={copy[mode].title} onClose={onClose}
+      onClick={(event) => { if (event.target === ref.current) onClose(); }}>
+      <AuthPanel key={mode} mode={mode} next={next} onModeChange={setMode} navigate="push"
+        intro={mode === "login" ? "Masuk dulu untuk melanjutkan pembelian." : "Daftar dulu untuk melanjutkan pembelian."} />
+      {/* After the form, so opening the dialog focuses the first field rather than this button. */}
+      <button type="button" className="auth-dialog__close" onClick={onClose} aria-label="Tutup"><X size={20} aria-hidden="true" /></button>
+    </dialog>
   );
 }
 
