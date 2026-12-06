@@ -15,8 +15,7 @@ import { ShareButton } from "./share-button";
 import { MobileNavigation, Wordmark } from "./site-navigation";
 
 const views = [
-  // On phones the site-wide bottom bar already has "Beranda" (the public homepage), so this tab reads "Ringkasan" there.
-  { id: "home", label: "Beranda", short: "Ringkasan", icon: House },
+  { id: "home", label: "Beranda", icon: House },
   { id: "invitations", label: "Undangan Saya", icon: LayoutTemplate },
   { id: "trash", label: "Sampah", icon: Trash2 },
   { id: "orders", label: "Pesanan", icon: Receipt },
@@ -27,6 +26,12 @@ const stateLabels = {
   DRAFT: "Draf", PUBLISHED: "Terbit", UNPUBLISHED: "Tidak terbit", EXPIRED: "Kedaluwarsa", ACTIVATION_EXPIRED: "Batas aktivasi lewat",
   TRASHED: "Di Sampah", REFUNDED: "Direfund", PURGED: "Dihapus",
 };
+const filters = [
+  { id: "all", label: "Semua" },
+  { id: "terbit", label: "Terbit", states: ["PUBLISHED"], count: (counts) => counts.PUBLISHED ?? 0 },
+  { id: "draf", label: "Belum terbit", states: ["DRAFT", "UNPUBLISHED"], count: (counts) => (counts.DRAFT ?? 0) + (counts.UNPUBLISHED ?? 0) },
+  { id: "trash", label: "Sampah", count: (counts) => counts.TRASHED ?? 0 },
+];
 const stateBadge = { PUBLISHED: "active", DRAFT: "draft", UNPUBLISHED: "draft" };
 
 function countdownText(invitation) {
@@ -62,16 +67,22 @@ function InvitationRow({ invitation, run, busy }) {
         {invitation.refund && <p>Refund: {refundStatusLabels[invitation.refund.status] ?? invitation.refund.status}</p>}
         {hints.map((hint) => <p key={hint} className="field-hint">{hint}</p>)}
       </div>
-      <button type="button" className="icon-button draft-row__trigger" aria-label={`Aksi untuk ${invitation.title}`} aria-expanded={actionsOpen}
-        aria-controls={actionsId} onClick={() => setActionsOpen(!actionsOpen)}>
-        <Ellipsis size={21} aria-hidden="true" />
-      </button>
+      {/* Phones: Edit is the one action shown on the row; the others stay behind the menu button. */}
+      <div className="draft-row__quick">
+        {actions.edit.allowed && !actions.restore.allowed && (
+          <Link className="button button--forest draft-row__edit" href={`/editor/${invitation.id}`}><SquarePen size={15} aria-hidden="true" /> Edit</Link>
+        )}
+        <button type="button" className="icon-button draft-row__trigger" aria-label={`Aksi lain untuk ${invitation.title}`} aria-expanded={actionsOpen}
+          aria-controls={actionsId} onClick={() => setActionsOpen(!actionsOpen)}>
+          <Ellipsis size={21} aria-hidden="true" />
+        </button>
+      </div>
       <div id={actionsId} className="draft-row__actions" data-actions-open={actionsOpen}>
         {actions.restore.allowed ? (
           <button type="button" className="button button--outline" disabled={busy} onClick={() => run(invitation, "restore")}><RotateCcw size={16} /> Pulihkan</button>
         ) : <>
           {actions.preview.allowed && <Link className="button button--outline" href={`/undangan/${invitation.id}/preview`}><Eye size={16} /> Preview</Link>}
-          {actions.edit.allowed && <Link className="button button--forest" href={`/editor/${invitation.id}`}><SquarePen size={16} /> Edit</Link>}
+          {actions.edit.allowed && <Link className="button button--forest draft-row__menu-edit" href={`/editor/${invitation.id}`}><SquarePen size={16} /> Edit</Link>}
           {invitation.publicUrl && <ShareButton title={`Undangan ${invitation.title}`} href={invitation.publicUrl} />}
           {actions.unpublish.allowed && <button type="button" className="button button--outline" disabled={busy} onClick={() => run(invitation, "unpublish")}>Tarik terbit</button>}
           {actions.extend.allowed && <Link className="button button--outline" href={`/undangan/${invitation.id}/perpanjang`}>Perpanjang</Link>}
@@ -240,7 +251,10 @@ export function Dashboard() {
 
   const invitations = data?.invitations ?? [];
   const counts = data?.counts ?? {};
-  const displayed = activeView === "trash" ? invitations.filter((item) => item.state === "TRASHED") : invitations.filter((item) => item.state !== "TRASHED");
+  // Phones show the invitation views as filters (Semua / Terbit / Belum terbit / Sampah) instead of the dashboard tabs.
+  const filter = activeView === "invitations" && filters.some(({ id }) => id === params.get("filter")) ? params.get("filter") : "all";
+  const displayed = activeView === "trash" ? invitations.filter((item) => item.state === "TRASHED")
+    : invitations.filter((item) => item.state !== "TRASHED" && (filters.find(({ id }) => id === filter)?.states?.includes(item.state) ?? true));
   const shown = activeView === "home" ? displayed.slice(0, 5) : displayed;
   const name = data?.profile.fullName?.split(" ")[0];
   const titles = { home: name ? `Halo, ${name}!` : "Halo!", invitations: "Undangan Saya", trash: "Sampah", orders: "Pesanan", profile: "Akun" };
@@ -251,10 +265,9 @@ export function Dashboard() {
         <Wordmark />
         <MobileNavigation path="/dashboard" icon={UserRound} />
         <nav className="workspace-tabs" aria-label="Dashboard">
-          {views.map(({ id, label, short, icon: Icon }) => (
+          {views.map(({ id, label, icon: Icon }) => (
             <button key={id} type="button" aria-pressed={activeView === id} onClick={() => { setActiveView(id); setNotice(""); }}>
-              <Icon size={19} aria-hidden="true" />
-              {short ? <><span className="workspace-tabs__label">{label}</span><span className="workspace-tabs__short">{short}</span></> : label}
+              <Icon size={19} aria-hidden="true" />{label}
             </button>
           ))}
           <Link className="workspace-tabs__favorites" href="/template?favorit=1"><Heart size={19} aria-hidden="true" />Favorit</Link>
@@ -295,6 +308,20 @@ export function Dashboard() {
             </section>
           )}
         </>}
+        {["home", "invitations", "trash"].includes(activeView) && (
+          <nav className="invitation-filters" aria-label="Filter undangan">
+            {filters.map(({ id, label, count }) => {
+              const current = id === "trash" ? activeView === "trash" : activeView !== "trash" && filter === id;
+              const href = id === "trash" ? "/dashboard?view=trash" : id === "all" ? "/dashboard?view=invitations" : `/dashboard?view=invitations&filter=${id}`;
+              const total = count?.(counts);
+              return (
+                <Link key={id} href={href} scroll={false} replace aria-current={current ? "page" : undefined} onClick={() => setNotice("")}>
+                  {label}{data && total !== undefined && <span className="invitation-filters__count">{total}</span>}
+                </Link>
+              );
+            })}
+          </nav>
+        )}
         {["home", "invitations", "trash"].includes(activeView) && (
           <section className="workspace-list" aria-label={activeView === "trash" ? "Undangan di Sampah" : "Daftar undangan"}>
             {activeView === "home" && <h2>Undangan Saya</h2>}

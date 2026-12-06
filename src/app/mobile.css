@@ -1,5 +1,5 @@
 .mobile-home, .catalog-category-chips, .catalog-sort--mobile, .detail-toolbar__actions,
-.draft-row__trigger, .workspace-tabs__favorites, .workspace-tabs__short, .editor-nav__short-label, .mobile-bottom-nav,
+.draft-row__trigger, .draft-row__quick, .invitation-filters, .workspace-tabs__favorites, .editor-nav__short-label, .mobile-bottom-nav,
 .preview-toolbar__title, .preview-toolbar__share, .preview-settings { display: none; }
 
 @media (max-width: 767px) {
@@ -285,36 +285,8 @@
   .workspace-nav .wordmark-link { justify-self: start; margin: 0; }
   .workspace-nav .mobile-nav__trigger { background: #e8ead6; border: 1px solid #d3d9bc; }
   .workspace-nav .back-to-site { display: none; }
-  /* The site-wide bottom bar (.mobile-bottom-nav) is the fixed navigation on phones; the dashboard tabs stay
-     available as a scrollable strip under the header. */
-  .workspace-nav .workspace-tabs {
-    grid-column: 1 / -1;
-    display: flex;
-    gap: 6px;
-    margin: 6px calc(var(--page-padding) * -1) 0;
-    padding: 2px var(--page-padding) 6px;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-  .workspace-nav .workspace-tabs::-webkit-scrollbar { display: none; }
-  .workspace-nav .workspace-tabs :is(button, a) {
-    display: inline-flex;
-    flex: 0 0 auto;
-    align-items: center;
-    gap: 6px;
-    min-height: 44px;
-    padding: 6px 13px;
-    border: 1px solid var(--border);
-    border-radius: 100px;
-    background: #fffaf0;
-    font-size: .8rem;
-    font-weight: 700;
-    white-space: nowrap;
-  }
-  .workspace-nav .workspace-tabs svg { width: 17px; height: 17px; }
-  .workspace-nav .workspace-tabs [aria-pressed="true"] { background: #e9edda; border-color: #c9d3ad; color: #345223; }
-  .workspace-tabs__label { display: none; }
-  .workspace-tabs__short { display: inline; }
+  /* Phones: the bottom bar (.mobile-bottom-nav) replaces the dashboard tabs; the Undangan page uses filters. */
+  .workspace-nav .workspace-tabs { display: none; }
   .workspace-main { width: min(100%, 650px); min-width: 0; margin-inline: auto; padding: 16px var(--page-padding) 28px; }
   .workspace-main .workspace-heading { gap: 13px; margin-bottom: 19px; }
   .workspace-heading .eyebrow { font-size: .65rem; }
@@ -332,7 +304,32 @@
   .workspace-list .draft-row { grid-template-columns: 56px minmax(0, 1fr) auto; gap: 9px; padding: 8px; }
   .draft-row__copy h3 { font-size: .91rem; }
   .draft-row__copy p { font-size: .73rem; }
+  .draft-row__quick { display: flex; align-items: center; gap: 4px; }
   .draft-row__trigger { display: grid; border-color: transparent; }
+  .draft-row__edit { min-height: 40px; padding: 6px 12px; font-size: .78rem; }
+  .draft-row__edit svg { display: inline; }
+  .draft-row__actions .draft-row__menu-edit { display: none; }
+
+  /* Undangan page on phones: filters instead of the dashboard tabs; Pesanan and Profil live in the bottom bar. */
+  .invitation-filters { display: flex; gap: 6px; margin: -6px calc(var(--page-padding) * -1) 14px; padding: 2px var(--page-padding) 4px; overflow-x: auto; scrollbar-width: none; }
+  .invitation-filters::-webkit-scrollbar { display: none; }
+  .invitation-filters a {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 6px;
+    min-height: 40px;
+    padding: 6px 14px;
+    border: 1px solid var(--border);
+    border-radius: 100px;
+    background: #fffaf0;
+    font-size: .8rem;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .invitation-filters a[aria-current="page"] { border-color: var(--foreground); background: var(--foreground); color: #fffaf0; }
+  .invitation-filters__count { min-width: 20px; padding: 1px 6px; border-radius: 100px; background: #0000000f; font-size: .7rem; text-align: center; }
+  .invitation-filters a[aria-current="page"] .invitation-filters__count { background: #ffffff2e; }
   .draft-row .draft-row__actions { grid-column: 1 / -1; }
   .draft-row .draft-row__actions[data-actions-open="false"] { display: none; }
 

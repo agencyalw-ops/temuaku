@@ -29,7 +29,7 @@ function activeItem(path, view) {
   if (path.startsWith("/pesanan/") || path.startsWith("/refund/")) return "history";
   if (path.startsWith("/undangan/")) return "invitations";
   if (path === "/dashboard") {
-    if (view === "orders" || view === "trash") return "history";
+    if (view === "orders") return "history";
     if (view === "profile") return "profile";
     return "invitations";
   }
