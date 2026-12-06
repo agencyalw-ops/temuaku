@@ -1,5 +1,5 @@
 .mobile-home, .catalog-category-chips, .catalog-sort--mobile, .detail-toolbar__actions,
-.draft-row__trigger, .draft-row__quick, .invitation-filters, .workspace-tabs__favorites, .editor-nav__short-label, .mobile-bottom-nav,
+.catalog-favorites-link, .draft-row__trigger, .draft-row__quick, .invitation-filters, .workspace-tabs__favorites, .editor-nav__short-label, .mobile-bottom-nav,
 .preview-toolbar__title, .preview-toolbar__share, .preview-settings { display: none; }
 
 @media (max-width: 767px) {
@@ -18,7 +18,9 @@
   .mobile-home { display: block; }
   .site-header .nav-inner { min-height: 63px; }
   .site-header .desktop-nav { display: none; }
-  .mobile-nav { display: block; }
+  /* The bottom bar (.mobile-bottom-nav) is the only navigation on phones: no header menu that repeats it. */
+  .mobile-nav { display: none; }
+  .catalog-favorites-link { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-size: .84rem; font-weight: 750; text-decoration: underline; text-underline-offset: .22em; }
   .wordmark { font-size: 1.85rem; }
   .wordmark__domain { display: inline; font-size: .69em; letter-spacing: -.055em; }
   .wordmark span { color: var(--mobile-orange); }
