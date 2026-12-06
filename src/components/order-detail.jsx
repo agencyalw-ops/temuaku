@@ -2,13 +2,13 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ArrowLeft, Printer, RefreshCw } from "lucide-react";
+import { ArrowLeft, ArrowLeftRight, Printer, RefreshCw } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { apiFetch, errorMessage, newIdempotencyKey, useApi } from "@/lib/api";
 import { formatDateTime, formatPrice } from "@/lib/templates";
 import { useSession } from "@/lib/supabase";
 import { SignInRequired } from "./account";
-import { payOrder, VerificationNotice } from "./checkout";
+import { changePaymentMethod, payOrder, VerificationNotice } from "./checkout";
 
 export const orderStatusLabels = {
   PENDING: "Menunggu pembayaran", PAID: "Lunas", FAILED: "Gagal", EXPIRED: "Kedaluwarsa", CANCELLED: "Dibatalkan", REFUNDED: "Direfund",
@@ -122,15 +122,27 @@ export function OrderDetail({ orderId }) {
     }
   });
 
-  async function pay() {
-    setPayment({ busy: true, error: null });
+  // Popup closed (paid, pending or not finished): ask the backend for the confirmed status.
+  async function present(start, busy) {
+    setPayment({ busy, error: null });
     try {
-      const result = await payOrder(orderId, payKey);
+      const result = await start();
+      if (result.redirected) return;
+      setPayment({ busy: false, error: null });
       if (result.paid) reload();
+      else await refreshStatus();
     } catch (caught) {
       setPayment({ busy: false, error: caught });
+      reload();
     }
   }
+  const pay = () => present(() => payOrder(orderId, payKey), "pay");
+  const change = () => {
+    if (!window.confirm("Ganti metode pembayaran? Instruksi pembayaran yang lama (nomor VA, kode QR, atau kode bayar) akan dibatalkan dan tidak bisa dipakai lagi.")) return;
+    present(() => changePaymentMethod(orderId), "change");
+  };
+  // A method was already chosen in Snap (the transaction exists at Midtrans and is waiting for payment).
+  const methodChosen = Boolean(order?.payment?.attempt?.gatewayStatus) && order?.payment?.attempt?.status === "OPEN";
 
   if (status !== "signed-in" && status !== "loading") return <SignInRequired />;
   if (error) {
@@ -164,7 +176,14 @@ export function OrderDetail({ orderId }) {
               {payment.error?.code === "EMAIL_NOT_VERIFIED" ? <VerificationNotice email={session?.user?.email} />
                 : payment.error && <p className="field-error" role="alert">{errorMessage(payment.error) || payment.error.message}</p>}
               <div className="detail-actions">
-                <button type="button" className="button button--forest" onClick={pay} disabled={payment.busy}>{payment.busy ? "Membuka pembayaran…" : "Lanjutkan pembayaran"}</button>
+                <button type="button" className="button button--forest" onClick={pay} disabled={Boolean(payment.busy)}>
+                  {payment.busy === "pay" ? "Membuka pembayaran…" : methodChosen ? "Lihat instruksi pembayaran" : "Lanjutkan pembayaran"}
+                </button>
+                {methodChosen && (
+                  <button type="button" className="button button--outline" onClick={change} disabled={Boolean(payment.busy)}>
+                    <ArrowLeftRight size={16} aria-hidden="true" /> {payment.busy === "change" ? "Mengganti metode…" : "Ganti metode pembayaran"}
+                  </button>
+                )}
                 <button type="button" className="button button--outline" onClick={refreshStatus} disabled={checking}><RefreshCw size={16} aria-hidden="true" /> Cek status</button>
               </div>
             </div>
