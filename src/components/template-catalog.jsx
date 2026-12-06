@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { ChevronDown, ListFilter, Search } from "lucide-react";
+import { ChevronDown, Heart, LayoutGrid, ListFilter, Search } from "lucide-react";
 import { useState, useTransition } from "react";
 import { formatPrice, sortOptions } from "@/lib/templates";
 import { FavoriteButton, useFavorites } from "./favorite-button";
@@ -126,6 +126,10 @@ export function TemplateCatalog({ templates, meta, categories, filters, onlyFavo
           <div>
             <h1 id="catalog-heading" className="serif-heading">{title}</h1>
             <p>{onlyFavorites ? "Desain undangan yang kalian simpan di browser ini." : "Pilih desain undangan pernikahan yang sesuai dengan cerita kalian."}</p>
+            {/* Phones: Favorit used to be in the header menu, which the bottom bar replaced. */}
+            <Link className="catalog-favorites-link" href={onlyFavorites ? "/template" : "/template?favorit=1"}>
+              {onlyFavorites ? <><LayoutGrid size={16} aria-hidden="true" /> Semua template</> : <><Heart size={16} aria-hidden="true" /> Favorit saya</>}
+            </Link>
           </div>
         </div>
         <div className="catalog-layout">
