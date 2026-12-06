@@ -87,3 +87,5 @@
 }
 .auth-panel__suggest { margin: -6px 0 0; font-size: .84rem; color: #3c3a35; }
 .auth-panel__suggest button { padding: 0; border: 0; background: none; color: #486529; font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
+.order-cancel { color: #a1361b; border-color: #d9b3a6; }
+.order-cancel:hover { background: #fbeee9; border-color: #a1361b; }
