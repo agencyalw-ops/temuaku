@@ -1,6 +1,7 @@
 import localFont from "next/font/local";
 import "./globals.css";
 import "./mobile.css";
+import { MobileBottomNav } from "@/components/mobile-bottom-nav";
 
 const anton = localFont({
   src: "../../node_modules/@fontsource/anton/files/anton-latin-400-normal.woff2",
@@ -30,7 +31,7 @@ export const metadata = {
 export default function RootLayout({ children }) {
   return (
     <html lang="id" data-scroll-behavior="smooth" className={`${anton.variable} ${playfair.variable} ${jakarta.variable} antialiased`}>
-      <body>{children}</body>
+      <body>{children}<MobileBottomNav /></body>
     </html>
   );
 }

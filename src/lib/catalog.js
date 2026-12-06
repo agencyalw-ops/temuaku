@@ -32,6 +32,14 @@ export async function getCollection() {
   return (await readList("collection")).data;
 }
 
+// Mobile "Template Unggulan": 0–3 templates chosen in the admin app, already filtered to purchasable ones.
+// null when the backend has no such endpoint (older deployment): the section is then simply not shown.
+export async function getMobileFeatured() {
+  "use cache";
+  cacheLife("minutes");
+  return (await read("mobile-featured"))?.data ?? null;
+}
+
 export async function getCategories() {
   "use cache";
   cacheLife("minutes");
