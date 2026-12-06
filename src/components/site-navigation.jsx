@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CircleHelp, Heart, House, LayoutTemplate, Menu, UserRound, X } from "lucide-react";
+import { CircleHelp, Heart, House, LayoutTemplate, Menu, ShoppingBag, UserRound, X } from "lucide-react";
 import { Suspense, useEffect, useId, useRef, useState } from "react";
+import { useCartCount } from "@/lib/cart";
 import { useSession } from "@/lib/supabase";
 
 export function Wordmark({ light = false, link = true }) {
@@ -94,6 +95,18 @@ export function MobileNavigation({ path, icon: Icon = Menu }) {
   );
 }
 
+// Cart icon with the number of lines (account cart; guests see the icon and sign in on the cart page).
+export function CartLink({ path }) {
+  const count = useCartCount(path);
+  return (
+    <Link href="/keranjang" className="icon-button cart-link" aria-current={path === "/keranjang" ? "page" : undefined}
+      aria-label={count ? `Keranjang, ${count} item` : "Keranjang"}>
+      <ShoppingBag size={20} aria-hidden="true" />
+      {count > 0 && <span className="cart-link__count" aria-hidden="true">{count > 99 ? "99+" : count}</span>}
+    </Link>
+  );
+}
+
 // On routes with runtime params the pathname is only known at request time, so the header streams in with a
 // path-less fallback that looks the same.
 export function Navbar() {
@@ -109,8 +122,11 @@ function NavbarView({ path }) {
     <header className="site-header">
       <div className="shell nav-inner">
         <Wordmark />
-        <nav aria-label="Navigasi utama" className="desktop-nav"><NavLinks path={path} /></nav>
-        <MobileNavigation key={path} path={path} />
+        <div className="nav-end">
+          <nav aria-label="Navigasi utama" className="desktop-nav"><NavLinks path={path} /></nav>
+          <CartLink path={path} />
+          <MobileNavigation key={path} path={path} />
+        </div>
       </div>
     </header>
   );

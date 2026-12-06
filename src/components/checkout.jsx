@@ -58,7 +58,7 @@ export function VerificationNotice({ email }) {
   );
 }
 
-export function Checkout({ template, bundles, initialBundle }) {
+export function Checkout({ template, bundles, initialBundle, cartItemId = null }) {
   const router = useRouter();
   const { status, session } = useSession();
   const [bundleId, setBundleId] = useState(bundles.some((item) => item.id === initialBundle) ? initialBundle : bundles[0]?.id ?? "");
@@ -69,6 +69,8 @@ export function Checkout({ template, bundles, initialBundle }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const quoteKey = `${bundleId}|${applied}`;
+  // From the cart: the line is linked only while the bundle chosen here is still the line's bundle.
+  const fromCart = cartItemId && bundleId === initialBundle ? cartItemId : null;
 
   useEffect(() => {
     if (status !== "signed-in" || !bundleId) return undefined;
@@ -94,7 +96,7 @@ export function Checkout({ template, bundles, initialBundle }) {
     let orderId = null;
     try {
       const { data: order } = await apiFetch("orders", { method: "POST", idempotencyKey: key.order,
-        body: { templateId: template.id, bundleId, ...(applied && { voucherCode: applied }), idempotencyKey: key.order } });
+        body: { templateId: template.id, bundleId, ...(applied && { voucherCode: applied }), ...(fromCart && { cartItemId: fromCart }), idempotencyKey: key.order } });
       orderId = order.id;
       const result = await payOrder(order.id, key.payment);
       // After the popup (paid, pending or closed) the order page shows the confirmed status and the next steps.
@@ -113,7 +115,9 @@ export function Checkout({ template, bundles, initialBundle }) {
 
   return (
     <main className="shell checkout-page">
-      <Link className="back-link" href={`/template/${template.slug}`}><ArrowLeft size={21} aria-hidden="true" /><span>Kembali ke template</span></Link>
+      {cartItemId
+        ? <Link className="back-link" href="/keranjang"><ArrowLeft size={21} aria-hidden="true" /><span>Kembali ke keranjang</span></Link>
+        : <Link className="back-link" href={`/template/${template.slug}`}><ArrowLeft size={21} aria-hidden="true" /><span>Kembali ke template</span></Link>}
       <h1 className="serif-heading">Checkout</h1>
       <div className="checkout-layout">
         <div className="checkout-art"><InvitationCard template={template} /></div>

@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
-import { ArrowLeft, ArrowLeftRight, Printer, RefreshCw, XCircle } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { ArrowLeft, ArrowLeftRight, Printer, RefreshCw, RotateCcw, ShoppingBag, XCircle } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { apiFetch, errorMessage, newIdempotencyKey, useApi } from "@/lib/api";
 import { formatDateTime, formatPrice } from "@/lib/templates";
@@ -93,6 +93,72 @@ function RefundRequest({ order, onDone }) {
   );
 }
 
+// "Bayar ulang" (Payment Recovery & Cart PRD v1.1 §4): a closed purchase restarts as a new order with a new payment
+// session; the old order stays in the history. The backend rechecks price and voucher; a different total is shown
+// here and must be confirmed before anything is created.
+function RetryOrder({ order }) {
+  const router = useRouter();
+  const { session } = useSession();
+  const [state, setState] = useState({ busy: false, error: null, change: null });
+
+  async function retry() {
+    if (state.busy) return;
+    const expectedAmount = state.change?.amount ?? order.amount;
+    setState((current) => ({ ...current, busy: true, error: null }));
+    let created = null;
+    try {
+      const key = newIdempotencyKey("retry");
+      const { data } = await apiFetch(`orders/${order.id}/retry`, { method: "POST", idempotencyKey: key, body: { expectedAmount, idempotencyKey: key } });
+      created = data;
+      const result = await payOrder(data.id, newIdempotencyKey("pay"));
+      if (!result.redirected) router.push(`/pesanan/${data.id}`);
+    } catch (caught) {
+      if (created) {
+        router.push(`/pesanan/${created.id}?bayar=gagal`);
+        return;
+      }
+      if (caught?.code === "PRICE_CHANGED" && caught.fields?.amount) setState({ busy: false, error: null, change: caught.fields });
+      else setState((current) => ({ ...current, busy: false, error: caught }));
+    }
+  }
+
+  if (order.retry?.orderId) {
+    return <p>Pesanan ini sudah dibayar ulang. <Link href={`/pesanan/${order.retry.orderId}`}>Lihat pesanan baru</Link>.</p>;
+  }
+  if (!order.retry?.eligible) {
+    return <p>Pesanan ini tidak dapat dibayar lagi. <Link href="/template">Buat pesanan baru</Link>.</p>;
+  }
+  const { change } = state;
+  return (
+    <div className="editor-fields">
+      <p>Pesanan ini tidak dapat dibayar lagi. Bayar ulang membuat pesanan baru untuk template dan paket yang sama; harga dan voucher dicek ulang.</p>
+      {change && (
+        <div className="notice-box" role="status">
+          <span>
+            Harga berubah: total sebelumnya {formatPrice(change.previousAmount ?? order.amount)}, sekarang <strong>{formatPrice(change.amount)}</strong>.
+            {change.voucherDropped && " Voucher sebelumnya sudah tidak berlaku."}
+          </span>
+        </div>
+      )}
+      {state.error?.code === "EMAIL_NOT_VERIFIED" ? <VerificationNotice email={session?.user?.email} />
+        : state.error && (
+          <p className="field-error" role="alert">
+            {errorMessage(state.error)}{" "}
+            {state.error.code === "LIMIT_REACHED" && <Link href="/dashboard?view=orders">Lihat pesanan</Link>}
+            {state.error.code === "NOT_ELIGIBLE" && <Link href="/template">Lihat template lain</Link>}
+          </p>
+        )}
+      <div className="detail-actions">
+        <button type="button" className="button button--forest" onClick={retry} disabled={state.busy}>
+          <RotateCcw size={16} aria-hidden="true" />{" "}
+          {state.busy ? "Menyiapkan pembayaran…" : change ? `Bayar ulang ${formatPrice(change.amount)}` : "Bayar ulang"}
+        </button>
+        <Link className="button button--outline" href="/keranjang"><ShoppingBag size={16} aria-hidden="true" /> Kembali ke keranjang</Link>
+      </div>
+    </div>
+  );
+}
+
 export function OrderDetail({ orderId }) {
   const params = useSearchParams();
   const { status, session } = useSession();
@@ -171,6 +237,7 @@ export function OrderDetail({ orderId }) {
           <p className="eyebrow">{order.type === "EXTENSION" ? "Perpanjangan" : "Pembelian"} · {order.reference}</p>
           <h1 className="serif-heading">{order.templateName}</h1>
           <p>Paket {order.bundleName} · dibuat {formatDateTime(order.createdAt)}</p>
+          {order.retry?.retryOfOrderId && <p className="field-hint">Bayar ulang dari <Link href={`/pesanan/${order.retry.retryOfOrderId}`}>pesanan sebelumnya</Link>.</p>}
         </div>
         <StatusBadge status={order.status} labels={orderStatusLabels} />
       </header>
@@ -213,9 +280,7 @@ export function OrderDetail({ orderId }) {
               )}
             </div>
           )}
-          {["FAILED", "EXPIRED", "CANCELLED"].includes(order.status) && (
-            <p>Pesanan ini tidak dapat dibayar lagi. <Link href="/template">Buat pesanan baru</Link>.</p>
-          )}
+          {["FAILED", "EXPIRED", "CANCELLED"].includes(order.status) && <RetryOrder key={order.id} order={order} />}
         </section>
         {order.invoiceAvailable && <Invoice orderId={order.id} />}
         <section id="refund" className="editor-panel" aria-labelledby="refund-title">

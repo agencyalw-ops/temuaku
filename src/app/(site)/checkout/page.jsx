@@ -9,7 +9,7 @@ export const metadata = { title: "Checkout", robots: { index: false } };
 
 async function CheckoutContent({ searchParams }) {
   await connection();
-  const { template: slug, paket } = await searchParams;
+  const { template: slug, paket, item } = await searchParams;
   let detail = null;
   let failed = false;
   try {
@@ -26,7 +26,9 @@ async function CheckoutContent({ searchParams }) {
       </main>
     );
   }
-  return <Checkout template={toTemplateCard(detail)} bundles={detail.bundles} initialBundle={typeof paket === "string" ? paket : ""} />;
+  // item: the cart line this checkout comes from (validated by the backend: owner, same template and bundle).
+  const cartItemId = typeof item === "string" && /^[0-9a-f-]{36}$/i.test(item) ? item : null;
+  return <Checkout template={toTemplateCard(detail)} bundles={detail.bundles} initialBundle={typeof paket === "string" ? paket : ""} cartItemId={cartItemId} />;
 }
 
 export default function CheckoutPage({ searchParams }) {
