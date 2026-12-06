@@ -4,10 +4,11 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Eye, EyeOff, LockKeyhole, Mail, UserRound, X } from "lucide-react";
+import { Eye, EyeOff, LockKeyhole, Mail, Phone, UserRound, X } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { supabaseKey, supabaseUrl } from "@/lib/config";
 import { appOrigin, getSupabase, safeNext, useSession } from "@/lib/supabase";
+import { checkEmail, normalizePhone } from "@/lib/validation";
 
 // Shown instead of private pages when nobody is signed in: the sign-in card itself, so the visitor stays on this page.
 export function SignInRequired({ next }) {
@@ -75,11 +76,14 @@ export function AuthPanel({ mode, next: target, onModeChange, intro, navigate = 
   const router = useRouter();
   const next = safeNext(target);
   const { status } = useSession();
-  const [form, setForm] = useState({ email: "", password: "", fullName: "" });
+  const [form, setForm] = useState({ email: "", password: "", fullName: "", phone: "" });
   const [errors, setErrors] = useState({});
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  // A likely misspelt address (gmial.com) is shown once with a fix; pressing Daftar again keeps it as typed.
+  const [suggestion, setSuggestion] = useState(null);
+  const [acceptedEmail, setAcceptedEmail] = useState("");
   const text = copy[mode];
   const supabase = getSupabase();
   const left = useRef(false);
@@ -103,9 +107,23 @@ export function AuthPanel({ mode, next: target, onModeChange, intro, navigate = 
 
   function validate() {
     const found = {};
-    if (mode !== "reset" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) found.email = "Masukkan alamat email yang valid.";
+    const email = form.email.trim();
+    let hint = null;
+    if (mode !== "reset") {
+      const check = checkEmail(email, { strict: mode === "register" });
+      if (check.error) found.email = check.error;
+      else if (check.suggestion && email !== acceptedEmail) {
+        found.email = "Periksa ejaan email Anda. Jika sudah benar, tekan Daftar lagi.";
+        hint = check.suggestion;
+        setAcceptedEmail(email);
+      }
+    }
     if (mode !== "forgot" && form.password.length < 8) found.password = "Kata sandi minimal 8 karakter.";
     if (mode === "register" && !form.fullName.trim()) found.fullName = "Isi nama Anda.";
+    if (mode === "register" && !normalizePhone(form.phone)) {
+      found.phone = form.phone.trim() ? "Nomor HP tidak valid. Gunakan nomor Indonesia, contoh 0812-3456-7890." : "Isi nomor HP Anda.";
+    }
+    setSuggestion(hint);
     setErrors(found);
     return Object.keys(found).length === 0;
   }
@@ -121,7 +139,10 @@ export function AuthPanel({ mode, next: target, onModeChange, intro, navigate = 
       let result;
       if (mode === "login") result = await supabase.auth.signInWithPassword({ email, password: form.password });
       if (mode === "register") {
-        result = await supabase.auth.signUp({ email, password: form.password, options: { emailRedirectTo: callback, data: { full_name: form.fullName.trim() } } });
+        result = await supabase.auth.signUp({
+          email, password: form.password,
+          options: { emailRedirectTo: callback, data: { full_name: form.fullName.trim(), phone_number: normalizePhone(form.phone) } },
+        });
       }
       if (mode === "forgot") result = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${appOrigin()}/auth/callback?next=/atur-sandi` });
       if (mode === "reset") result = await supabase.auth.updateUser({ password: form.password });
@@ -168,14 +189,18 @@ export function AuthPanel({ mode, next: target, onModeChange, intro, navigate = 
     }
   }
 
-  const input = (key, label, type, autoComplete, Icon, placeholder) => (
+  const describedBy = (key) => [errors[key] && `${mode}-${key}-error`, key === "email" && suggestion && `${mode}-email-suggestion`].filter(Boolean).join(" ") || undefined;
+  const input = (key, label, type, autoComplete, Icon, placeholder, inputMode) => (
     <label className="auth-field">
       <span>{label}</span>
       <span className="auth-field__control">
         <Icon size={18} aria-hidden="true" />
         <input type={key === "password" && showPassword ? "text" : type} value={form[key]} autoComplete={autoComplete} placeholder={placeholder}
-          aria-invalid={Boolean(errors[key])} aria-describedby={errors[key] ? `${mode}-${key}-error` : undefined}
-          onChange={(event) => setForm({ ...form, [key]: event.target.value })} />
+          inputMode={inputMode} aria-invalid={Boolean(errors[key])} aria-describedby={describedBy(key)}
+          onChange={(event) => {
+            setForm({ ...form, [key]: event.target.value });
+            if (key === "email") setSuggestion(null);
+          }} />
         {key === "password" && (
           <button type="button" className="auth-field__toggle" onClick={() => setShowPassword(!showPassword)}
             aria-label={showPassword ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"} aria-pressed={showPassword}>
@@ -197,6 +222,17 @@ export function AuthPanel({ mode, next: target, onModeChange, intro, navigate = 
       {(intro ?? text.intro) && <p className="auth-panel__intro">{intro ?? text.intro}</p>}
       {mode === "register" && input("fullName", "Nama lengkap", "text", "name", UserRound, "Masukkan nama Anda")}
       {mode !== "reset" && input("email", "Alamat email", "email", "email", Mail, "Masukkan email Anda")}
+      {suggestion && (
+        <p id={`${mode}-email-suggestion`} className="auth-panel__suggest">
+          Maksud Anda <strong>{suggestion}</strong>?{" "}
+          <button type="button" onClick={() => {
+            setForm({ ...form, email: suggestion });
+            setSuggestion(null);
+            setErrors({ ...errors, email: undefined });
+          }}>Gunakan</button>
+        </p>
+      )}
+      {mode === "register" && input("phone", "Nomor HP", "tel", "tel", Phone, "Contoh 0812-3456-7890", "tel")}
       {mode !== "forgot" && input("password", mode === "reset" ? "Kata sandi baru" : "Kata sandi", "password",
         mode === "login" ? "current-password" : "new-password", LockKeyhole, mode === "login" ? "Masukkan kata sandi" : "Minimal 8 karakter")}
       {mode === "login" && <Link className="auth-panel__forgot" href="/lupa-sandi">Lupa kata sandi?</Link>}

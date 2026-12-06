@@ -7,6 +7,7 @@ import { useEffect, useId, useState } from "react";
 import { apiFetch, errorMessage, useApi } from "@/lib/api";
 import { formatDateTime, formatPrice, motifFor } from "@/lib/templates";
 import { useSession } from "@/lib/supabase";
+import { formatPhone, normalizePhone } from "@/lib/validation";
 import { SignInRequired, signOut } from "./account";
 import { VerificationNotice } from "./checkout";
 import { InvitationCard } from "./invitation-card";
@@ -149,6 +150,7 @@ function ProfileView() {
   const { session } = useSession();
   const { data: profile, error, loading, reload, setData } = useApi("profile");
   const [name, setName] = useState(null);
+  const [phone, setPhone] = useState(null);
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -169,16 +171,28 @@ function ProfileView() {
   if (loading && !profile) return <p role="status">Memuat profil…</p>;
   if (!profile) return null;
   const fullName = name ?? profile.fullName ?? "";
+  const phoneText = phone ?? formatPhone(profile.phone);
 
   return (
     <section className="workspace-list" aria-label="Profil">
       <form className="editor-panel editor-fields" onSubmit={(event) => {
         event.preventDefault();
         if (!fullName.trim()) { setNotice("Nama tidak boleh kosong."); return; }
-        act(async () => { const { data } = await apiFetch("profile", { method: "PATCH", body: { fullName: fullName.trim() } }); setData(data); setName(null); }, "Profil disimpan.");
+        const normalized = phoneText.trim() ? normalizePhone(phoneText) : null;
+        if (phoneText.trim() && !normalized) { setNotice("Nomor HP tidak valid. Gunakan nomor Indonesia, contoh 0812-3456-7890."); return; }
+        act(async () => {
+          const { data } = await apiFetch("profile", { method: "PATCH", body: { fullName: fullName.trim(), ...(phone !== null && { phone: normalized }) } });
+          setData(data);
+          setName(null);
+          setPhone(null);
+        }, "Profil disimpan.");
       }}>
         <h2>Profil</h2>
         <label className="editor-field">Nama<input value={fullName} maxLength={120} onChange={(event) => setName(event.target.value)} /></label>
+        <label className="editor-field">Nomor HP
+          <input type="tel" inputMode="tel" autoComplete="tel" value={phoneText} maxLength={20} placeholder="Contoh 0812-3456-7890"
+            onChange={(event) => setPhone(event.target.value)} />
+        </label>
         <p>Email: {profile.email} {profile.emailVerified ? <span className="status-badge status-badge--active">Terverifikasi</span> : <span className="status-badge status-badge--draft">Belum diverifikasi</span>}</p>
         {!profile.emailVerified && <VerificationNotice email={session?.user?.email} />}
         {profile.provider === "email" && <p className="field-hint"><Link href="/atur-sandi">Ubah kata sandi</Link></p>}
