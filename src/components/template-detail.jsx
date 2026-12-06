@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useState } from "react";
 import { CalendarDays, Camera, Check, LayoutTemplate } from "lucide-react";
 import { formatBytes, formatPrice } from "@/lib/templates";
+import { useSession } from "@/lib/supabase";
+import { AuthDialog } from "./account";
 import { FavoriteButton } from "./favorite-button";
 import { InvitationCard } from "./invitation-card";
 
@@ -58,7 +60,12 @@ function bundleFacts(bundle) {
 // Bundle choice → checkout. Prices come from the catalog; the checkout quote recalculates them on the server.
 export function BundlePicker({ template, bundles }) {
   const [selected, setSelected] = useState(bundles[0]?.id ?? "");
+  const [signIn, setSignIn] = useState(false);
+  const { status } = useSession();
   const bundle = bundles.find((item) => item.id === selected);
+  const checkout = `/checkout?template=${encodeURIComponent(template.slug)}&paket=${encodeURIComponent(bundle?.id ?? "")}`;
+  // Not signed in: sign in or sign up in a dialog first, then continue to the checkout.
+  const askSignIn = status === "signed-out";
   if (!bundles.length) {
     return <p className="notice" role="status">Paket untuk template ini belum tersedia, jadi template belum dapat dibeli.</p>;
   }
@@ -77,9 +84,11 @@ export function BundlePicker({ template, bundles }) {
           </label>
         ))}
       </div>
-      <Link className="button button--forest" href={`/checkout?template=${encodeURIComponent(template.slug)}&paket=${encodeURIComponent(bundle?.id ?? "")}`}>
+      <Link className="button button--forest" href={checkout}
+        onClick={(event) => { if (askSignIn) { event.preventDefault(); setSignIn(true); } }}>
         Beli {bundle?.name ?? "paket"}
       </Link>
+      <AuthDialog open={signIn} next={checkout} onClose={() => setSignIn(false)} />
     </div>
   );
 }
