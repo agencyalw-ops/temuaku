@@ -34,7 +34,7 @@ export function ExtensionCheckout({ invitationId }) {
         orderId = data.id;
       }
       const result = await payOrder(orderId, key.payment);
-      if (result.paid) router.push(`/pesanan/${orderId}`);
+      if (!result.redirected) router.push(`/pesanan/${orderId}`);
     } catch (caught) {
       if (caught?.code === "PAYMENT_PENDING" && caught.fields?.orderId) {
         router.push(`/pesanan/${caught.fields.orderId}`);

@@ -6,18 +6,39 @@ import { ArrowLeft } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ApiError, apiFetch, errorMessage, newIdempotencyKey } from "@/lib/api";
 import { formatBytes, formatPrice } from "@/lib/templates";
+import { openSnapPopup } from "@/lib/snap";
 import { getSupabase, useSession } from "@/lib/supabase";
 import { InvitationCard } from "./invitation-card";
 import { SignInRequired } from "./account";
 
-// Starts (or resumes) the Snap session of an order and leaves for Midtrans. Payment success is never assumed here:
-// the order page shows the status confirmed by the backend after the customer returns.
+// Shows the payable Snap session: a popup on this page when the backend sends Snap.js data, otherwise the Snap page.
+// Payment success is never assumed here: the order page shows the status confirmed by the backend.
+// Returns { paid } | { redirected } | { popup: "success" | "pending" | "error" | "closed" }.
+async function presentPayment(data) {
+  if (data.status === "PAID") return { paid: true };
+  const attempt = data.attempt;
+  if (!attempt?.redirectUrl) throw new ApiError(503, "PAYMENT_UNAVAILABLE", "Sesi pembayaran belum tersedia. Coba lagi sebentar.");
+  if (attempt.snap && attempt.token) {
+    try {
+      return { popup: await openSnapPopup(attempt) };
+    } catch {
+      // Snap.js blocked or unavailable: the Snap page still works.
+    }
+  }
+  window.location.assign(attempt.redirectUrl);
+  return { redirected: true };
+}
+
+// Starts (or resumes) the Snap session of an order.
 export async function payOrder(orderId, idempotencyKey) {
   const { data } = await apiFetch(`orders/${orderId}/payment`, { method: "POST", body: { idempotencyKey } });
-  if (data.status === "PAID") return { paid: true };
-  if (!data.attempt?.redirectUrl) throw new ApiError(503, "PAYMENT_UNAVAILABLE", "Sesi pembayaran belum tersedia. Coba lagi sebentar.");
-  window.location.assign(data.attempt.redirectUrl);
-  return { redirected: true };
+  return presentPayment(data);
+}
+
+// "Ganti metode pembayaran": the backend cancels the pending transaction at Midtrans and opens a new Snap session.
+export async function changePaymentMethod(orderId) {
+  const { data } = await apiFetch(`orders/${orderId}/payment/change`, { method: "POST" });
+  return presentPayment(data);
 }
 
 export function VerificationNotice({ email }) {
@@ -76,7 +97,8 @@ export function Checkout({ template, bundles, initialBundle }) {
         body: { templateId: template.id, bundleId, ...(applied && { voucherCode: applied }), idempotencyKey: key.order } });
       orderId = order.id;
       const result = await payOrder(order.id, key.payment);
-      if (result.paid) router.push(`/pesanan/${order.id}`);
+      // After the popup (paid, pending or closed) the order page shows the confirmed status and the next steps.
+      if (!result.redirected) router.push(`/pesanan/${order.id}`);
     } catch (failure) {
       setError(failure);
       // The order exists; payment can be retried from the order page.
