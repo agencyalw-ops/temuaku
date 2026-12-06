@@ -85,3 +85,5 @@
 @media print {
   .site-header, footer, .back-link, .order-layout > :not(.invoice), .invoice__head .button, .workspace-heading { display: none !important; }
 }
+.auth-panel__suggest { margin: -6px 0 0; font-size: .84rem; color: #3c3a35; }
+.auth-panel__suggest button { padding: 0; border: 0; background: none; color: #486529; font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
