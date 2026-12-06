@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { apiFetch } from "@/lib/api";
+import { supabaseKey, supabaseUrl } from "@/lib/config";
 import { appOrigin, getSupabase, safeNext, useSession } from "@/lib/supabase";
 
 // Shown instead of private pages when nobody is signed in.
@@ -122,6 +123,15 @@ export function AuthForm({ mode }) {
   async function google() {
     if (!supabase || busy) return;
     setBusy(true);
+    setNotice("");
+    // A provider that is not enabled in Supabase would leave the visitor on a raw JSON error page: ask first.
+    const enabled = await fetch(`${supabaseUrl}/auth/v1/settings`, { headers: { apikey: supabaseKey } })
+      .then((response) => (response.ok ? response.json() : null)).then((settings) => settings?.external?.google ?? true, () => true);
+    if (!enabled) {
+      setNotice(`${mode === "register" ? "Daftar" : "Masuk"} dengan Google belum tersedia. Gunakan email dan kata sandi untuk sementara.`);
+      setBusy(false);
+      return;
+    }
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "google", options: { redirectTo: `${appOrigin()}/auth/callback?next=${encodeURIComponent(next)}` },
     });
@@ -156,7 +166,7 @@ export function AuthForm({ mode }) {
         <p className="notice" role="status">{notice}</p>
         <button className="button button--forest" type="submit" disabled={busy}>{busy ? "Memproses…" : text.action}</button>
         {(mode === "login" || mode === "register") && <>
-          <button className="button button--outline" type="button" onClick={google} disabled={busy}>Lanjutkan dengan Google</button>
+          <button className="button button--outline" type="button" onClick={google} disabled={busy}>{mode === "register" ? "Daftar dengan Google" : "Masuk dengan Google"}</button>
           <p className="field-hint">
             {mode === "login"
               ? <>Belum punya akun? <Link href={`/daftar?next=${encodeURIComponent(next)}`}>Daftar</Link> · <Link href="/lupa-sandi">Lupa kata sandi?</Link></>
