@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ArrowLeft, ArrowLeftRight, Printer, RefreshCw } from "lucide-react";
+import { ArrowLeft, ArrowLeftRight, Printer, RefreshCw, XCircle } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { apiFetch, errorMessage, newIdempotencyKey, useApi } from "@/lib/api";
 import { formatDateTime, formatPrice } from "@/lib/templates";
@@ -141,6 +141,18 @@ export function OrderDetail({ orderId }) {
     if (!window.confirm("Ganti metode pembayaran? Instruksi pembayaran yang lama (nomor VA, kode QR, atau kode bayar) akan dibatalkan dan tidak bisa dipakai lagi.")) return;
     present(() => changePaymentMethod(orderId), "change");
   };
+  async function cancelOrder() {
+    if (!window.confirm("Batalkan pesanan ini? Instruksi pembayaran yang sudah dibuat (nomor VA, kode QR, atau kode bayar) ikut dibatalkan. Voucher yang dipakai bisa digunakan lagi.")) return;
+    setPayment({ busy: "cancel", error: null });
+    try {
+      await apiFetch(`orders/${orderId}/cancel`, { method: "POST" });
+      setPayment({ busy: false, error: null });
+    } catch (caught) {
+      setPayment({ busy: false, error: caught });
+    } finally {
+      reload();
+    }
+  }
   // A method was already chosen in Snap (the transaction exists at Midtrans and is waiting for payment).
   const methodChosen = Boolean(order?.payment?.attempt?.gatewayStatus) && order?.payment?.attempt?.status === "OPEN";
 
@@ -185,6 +197,9 @@ export function OrderDetail({ orderId }) {
                   </button>
                 )}
                 <button type="button" className="button button--outline" onClick={refreshStatus} disabled={checking}><RefreshCw size={16} aria-hidden="true" /> Cek status</button>
+                <button type="button" className="button button--outline order-cancel" onClick={cancelOrder} disabled={Boolean(payment.busy)}>
+                  <XCircle size={16} aria-hidden="true" /> {payment.busy === "cancel" ? "Membatalkan…" : "Batalkan pesanan"}
+                </button>
               </div>
             </div>
           )}
