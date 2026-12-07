@@ -7,6 +7,7 @@ import { getCategories, getTemplates } from "@/lib/catalog";
 import { companyJsonLd } from "@/lib/company";
 import { jsonLd, pageMetadata, siteDescription, siteTitle, siteUrl } from "@/lib/seo";
 import { toTemplateCard } from "@/lib/templates";
+import { TemplateGridSkeleton } from "@/components/skeletons";
 
 export const metadata = pageMetadata({ absoluteTitle: siteTitle, description: siteDescription, path: "/" });
 
@@ -38,7 +39,7 @@ export default function HomePage() {
         <CategoryStrip />
         <CollectionSection />
         <EmotionalStatement />
-        <Suspense fallback={<p className="shell catalog-section" role="status">Memuat template…</p>}>
+        <Suspense fallback={<TemplateGridSkeleton />}>
           <LatestTemplates />
         </Suspense>
         <HowItWorks />

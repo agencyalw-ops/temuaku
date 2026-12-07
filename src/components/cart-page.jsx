@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { RefreshCw, RotateCcw, ShoppingBag, Trash2, XCircle } from "lucide-react";
@@ -9,6 +8,8 @@ import { apiFetch, errorMessage, newIdempotencyKey, useApi } from "@/lib/api";
 import { notifyCartChanged } from "@/lib/cart";
 import { formatPrice } from "@/lib/templates";
 import { payOrder } from "./checkout";
+import { MediaImage } from "./media-image";
+import { ListSkeleton } from "./skeletons";
 
 // Account cart (Cart-first PRD v1.2). Every purchase goes through a cart line and each line is paid on its own. The
 // payment state of a line and the actions it allows come from the server (payment.state / payment.actions):
@@ -61,7 +62,7 @@ function CartLine({ item, busy, onChangeBundle, onRemove, onRun }) {
   return (
     <li className="cart-line" data-unavailable={!item.available || undefined}>
       <div className="cart-line__media">
-        {image ? <Image src={image} alt="" fill sizes="96px" unoptimized /> : <ShoppingBag size={26} aria-hidden="true" />}
+        {image ? <MediaImage src={image} alt="" fill sizes="96px" unoptimized /> : <ShoppingBag size={26} aria-hidden="true" />}
       </div>
       <div className="cart-line__body">
         {item.available
@@ -179,7 +180,7 @@ export function CartView() {
   return (
     <section className="cart-page" aria-label="Keranjang">
       {error && <p className="field-error" role="alert">{errorMessage(error)} <button type="button" className="text-link" onClick={reload}>Coba lagi</button></p>}
-      {!data && !error && <p role="status">Memuat keranjang…</p>}
+      {!data && !error && <ListSkeleton label="Memuat keranjang…" rows={2} />}
       {failure && (
         <p className="field-error" role="alert">
           {errorMessage(failure)}{activeOrder && <> <Link href={`/pesanan/${activeOrder}`}>Lihat pembayaran</Link></>}

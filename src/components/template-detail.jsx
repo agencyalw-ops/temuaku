@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 import { CalendarDays, Camera, Check, LayoutTemplate, ShoppingBag } from "lucide-react";
@@ -11,6 +10,7 @@ import { useSession } from "@/lib/supabase";
 import { AuthDialog } from "./account";
 import { FavoriteButton } from "./favorite-button";
 import { InvitationCard } from "./invitation-card";
+import { MediaImage } from "./media-image";
 
 export function TemplateDetailGallery({ template, images = [] }) {
   const photo = images.find((image) => image.url);
@@ -39,7 +39,7 @@ export function TemplateDetailGallery({ template, images = [] }) {
         )}
         {active === "photo" && photo && (
           <div className="invitation-art detail-gallery__photo">
-            <Image src={photo.url} alt={`Contoh desain ${template.name}`} fill unoptimized />
+            <MediaImage src={photo.url} alt={`Contoh desain ${template.name}`} fill unoptimized />
           </div>
         )}
         <div className="detail-gallery__favorite"><FavoriteButton template={template} /></div>

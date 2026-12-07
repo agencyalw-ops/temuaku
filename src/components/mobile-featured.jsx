@@ -1,4 +1,4 @@
-import Image from "next/image";
+import { MediaImage } from "@/components/media-image";
 import Link from "next/link";
 import { connection } from "next/server";
 import { ArrowRight, Eye } from "lucide-react";
@@ -35,7 +35,7 @@ function MobileFeaturedCard({ item }) {
   return (
     <li className="mobile-featured-card">
       <Link className="mobile-featured-card__thumb" href={href} tabIndex={-1} aria-hidden="true">
-        {item.thumbnailUrl && <Image src={item.thumbnailUrl} alt="" fill sizes="92px" unoptimized />}
+        {item.thumbnailUrl && <MediaImage src={item.thumbnailUrl} alt="" fill sizes="92px" unoptimized />}
       </Link>
       <div className="mobile-featured-card__body">
         <h3><Link href={href}>{item.name}</Link></h3>
