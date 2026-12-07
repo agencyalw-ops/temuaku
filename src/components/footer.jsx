@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Wordmark } from "./site-navigation";
+import { company, companyAddress } from "@/lib/company";
 
 export function Footer() {
   return (
@@ -14,11 +15,14 @@ export function Footer() {
             <Link href="/template">Template</Link>
             <Link href="/tentang#cara-kerja">Cara Kerja</Link>
             <Link href="/tentang">Tentang Kami</Link>
+            <Link href="/tentang#kontak">Kontak</Link>
           </nav>
-          <div className="footer-contact">
-            <span>Kontak demo</span>
-            <a href="mailto:halo@temuaku.example">halo@temuaku.example</a>
-          </div>
+          <address className="footer-contact">
+            <span>Kontak</span>
+            <a href={`mailto:${company.email}`}>{company.email}</a>
+            <a href={company.whatsappUrl} target="_blank" rel="noopener noreferrer">WhatsApp {company.phone}</a>
+            <span>{companyAddress}</span>
+          </address>
         </div>
         <div className="footer-bottom">
           <span>© 2026 Temuaku.com</span>
