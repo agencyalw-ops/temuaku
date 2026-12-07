@@ -15,7 +15,7 @@ import { VerificationNotice } from "./checkout";
 import { InvitationCard } from "./invitation-card";
 import { orderStatusLabels, refundStatusLabels, StatusBadge } from "./order-detail";
 import { ShareButton } from "./share-button";
-import { CartIconLink, MobileNavigation, Wordmark } from "./site-navigation";
+import { MobileNavigation, Wordmark } from "./site-navigation";
 
 const views = [
   { id: "home", label: "Beranda", icon: House },
@@ -32,9 +32,9 @@ const stateLabels = {
 };
 const filters = [
   { id: "all", label: "Semua" },
+  { id: "cart", label: "Keranjang" },
   { id: "terbit", label: "Terbit", states: ["PUBLISHED"], count: (counts) => counts.PUBLISHED ?? 0 },
   { id: "draf", label: "Belum terbit", states: ["DRAFT", "UNPUBLISHED"], count: (counts) => (counts.DRAFT ?? 0) + (counts.UNPUBLISHED ?? 0) },
-  { id: "cart", label: "Keranjang" },
   { id: "trash", label: "Sampah", count: (counts) => counts.TRASHED ?? 0 },
 ];
 const stateBadge = { PUBLISHED: "active", DRAFT: "draft", UNPUBLISHED: "draft" };
@@ -294,10 +294,7 @@ export function Dashboard() {
     <div className="workspace-shell">
       <aside className="workspace-nav">
         <Wordmark />
-        <div className="workspace-nav__end">
-          <CartIconLink count={cartCount} current={activeView === "cart"} />
-          <MobileNavigation path="/dashboard" icon={UserRound} />
-        </div>
+        <MobileNavigation path="/dashboard" icon={UserRound} />
         <nav className="workspace-tabs" aria-label="Dashboard">
           {views.map(({ id, label, icon: Icon }) => (
             <button key={id} type="button" aria-pressed={activeView === id} onClick={() => { setActiveView(id); setNotice(""); }}>
@@ -353,7 +350,9 @@ export function Dashboard() {
               const total = id === "cart" ? cartCount ?? undefined : count?.(counts);
               return (
                 <Link key={id} href={href} scroll={false} replace aria-current={current ? "page" : undefined} onClick={() => setNotice("")}>
-                  {label}{data && total !== undefined && <span className="invitation-filters__count">{total}</span>}
+                  {label}{data && total !== undefined && (
+                    <span className={`invitation-filters__count${id === "cart" && total > 0 ? " invitation-filters__count--alert" : ""}`}>{total}</span>
+                  )}
                 </Link>
               );
             })}
