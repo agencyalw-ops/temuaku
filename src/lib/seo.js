@@ -1,5 +1,5 @@
 // Search and sharing metadata shared by the public pages (SEO & AI Discovery PRD v1.0, P0). The canonical host is
-// https://www.temuaku.com (the apex domain redirects there); NEXT_PUBLIC_SITE_URL can override it.
+// https://temuaku.com (www.temuaku.com redirects there); NEXT_PUBLIC_SITE_URL can override it.
 import { company } from "./company";
 import { formatPrice } from "./templates";
 
