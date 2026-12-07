@@ -1,7 +1,7 @@
 // Temuaku's public company details: the single source for the footer, the About page and structured data.
 export const company = {
   name: "Temuaku",
-  url: "https://www.temuaku.com",
+  url: "https://temuaku.com",
   email: "temuakuofficial@gmail.com",
   phone: "0857-1627-5034",
   phoneE164: "+6285716275034",
