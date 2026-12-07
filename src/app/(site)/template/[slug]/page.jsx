@@ -9,6 +9,7 @@ import { BundlePicker, TemplateDetailGallery } from "@/components/template-detai
 import { getTemplate } from "@/lib/catalog";
 import { absoluteUrl, breadcrumbs, jsonLd, pageMetadata, templateDescription } from "@/lib/seo";
 import { formatPrice, toTemplateCard } from "@/lib/templates";
+import { TemplateDetailSkeleton } from "@/components/skeletons";
 
 const componentLabels = {
   opening: "Sampul & salam pembuka", countdown: "Hitung mundur acara", gallery: "Galeri foto",
@@ -65,7 +66,7 @@ function templateJsonLd(detail) {
 export default function TemplatePage({ params }) {
   return (
     <section className="shell detail-page">
-      <Suspense fallback={<p role="status">Menyiapkan detail template…</p>}>
+      <Suspense fallback={<TemplateDetailSkeleton />}>
         <TemplateDetails params={params} />
       </Suspense>
     </section>

@@ -4,6 +4,7 @@ import { TemplateCatalog } from "@/components/template-catalog";
 import { getCategories, getTemplates } from "@/lib/catalog";
 import { pageMetadata } from "@/lib/seo";
 import { sortOptions, toTemplateCard } from "@/lib/templates";
+import { TemplateGridSkeleton } from "@/components/skeletons";
 
 // Plain catalog pages are indexable with a self-canonical URL (page 2+ included); search, filter, sort and favourites
 // views are noindex so they do not compete with the catalog and template pages (they stay reachable for visitors).
@@ -63,7 +64,7 @@ async function CatalogResults({ searchParams }) {
 
 export default function CatalogPage({ searchParams }) {
   return (
-    <Suspense fallback={<p className="shell catalog-section" role="status">Memuat katalog template…</p>}>
+    <Suspense fallback={<TemplateGridSkeleton label="Memuat katalog template…" count={12} toolbar />}>
       <CatalogResults searchParams={searchParams} />
     </Suspense>
   );

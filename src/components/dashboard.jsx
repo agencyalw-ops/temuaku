@@ -16,6 +16,7 @@ import { InvitationCard } from "./invitation-card";
 import { orderStatusLabels, refundStatusLabels, StatusBadge } from "./order-detail";
 import { ShareButton } from "./share-button";
 import { MobileNavigation, Wordmark } from "./site-navigation";
+import { ListSkeleton } from "./skeletons";
 
 const views = [
   { id: "home", label: "Beranda", icon: House },
@@ -114,7 +115,7 @@ function OrdersView() {
         <h2>Riwayat Pembelian</h2>
         <p className="field-hint">Berisi pembelian yang sudah dibayar. Pembayaran yang belum selesai atau gagal ada di <Link href="/dashboard?view=cart">Keranjang</Link>.</p>
         {orders.error && <p className="field-error">{errorMessage(orders.error)} <button type="button" className="text-link" onClick={orders.reload}>Coba lagi</button></p>}
-        {orders.loading && !orders.data && <p role="status">Memuat pesanan…</p>}
+        {orders.loading && !orders.data && <ListSkeleton label="Memuat pesanan…" media={false} />}
         {orders.data?.length === 0 && <p className="empty-state">Belum ada pembelian.</p>}
         {orders.data?.map((order) => (
           <Link key={order.id} className="draft-row history-row" href={`/pesanan/${order.id}`}>
@@ -173,7 +174,7 @@ function ProfileView() {
   }
 
   if (error) return <p className="field-error">{errorMessage(error)} <button type="button" className="text-link" onClick={reload}>Coba lagi</button></p>;
-  if (loading && !profile) return <p role="status">Memuat profil…</p>;
+  if (loading && !profile) return <ListSkeleton label="Memuat profil…" rows={1} media={false} />;
   if (!profile) return null;
   const fullName = name ?? profile.fullName ?? "";
   const phoneText = phone ?? formatPhone(profile.phone);
@@ -362,7 +363,7 @@ export function Dashboard() {
           <section className="workspace-list" aria-label={activeView === "trash" ? "Undangan di Sampah" : "Daftar undangan"}>
             {activeView === "home" && <h2>Undangan Saya</h2>}
             <p className="notice" role="status">{notice}</p>
-            {loading && !data && <p role="status">Memuat undangan…</p>}
+            {loading && !data && <ListSkeleton label="Memuat undangan…" />}
             {data && (shown.length > 0
               ? shown.map((invitation) => <InvitationRow key={invitation.id} invitation={invitation} run={run} busy={busy} />)
               : <p className="empty-state">{activeView === "trash" ? "Sampah kosong." : "Belum ada undangan. Pilih template dan selesaikan pembayaran untuk memulai."}</p>)}

@@ -259,6 +259,40 @@ address.footer-contact { font-style: normal; }
   .category-strip__index { display: block; }
   .coverflow { --card-step: 12vw; }
 }
+/* Loading placeholders: skeleton shapes while a page streams in, and a shimmer under images until they load.
+   The shimmer is a transform-only animation, so it stays on the compositor. */
+.skeleton { display: block; position: relative; overflow: hidden; background: #ebe4d5; border-radius: 6px; }
+.media-shimmer { position: absolute; inset: 0; overflow: hidden; pointer-events: none; background: #ebe4d5; }
+.media-shimmer[data-done] { display: none; }
+.skeleton::after, .media-shimmer::after {
+  content: ""; position: absolute; inset: 0; transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, #fffaf0b3 50%, transparent);
+  animation: skeleton-shimmer 1.4s ease-in-out infinite;
+}
+@keyframes skeleton-shimmer { to { transform: translateX(100%); } }
+.skeleton--bar { height: .8rem; max-width: 100%; }
+.skeleton--title { height: 1.25rem; }
+.skeleton--heading { height: clamp(2rem, 4vw, 3.4rem); margin-bottom: clamp(18px, 2.6vw, 32px); border-radius: 8px; }
+.skeleton--display { height: clamp(2.4rem, 5vw, 4.6rem); border-radius: 8px; }
+.skeleton--art { width: 100%; aspect-ratio: 4 / 5; border-radius: 0; }
+.skeleton--rounded { border-radius: 7px; }
+.skeleton--button { height: 44px; border-radius: 6px; }
+.skeleton--wide { width: min(100%, 260px); margin-top: 8px; }
+.skeleton--field { height: 46px; width: min(100%, 520px); border-radius: 100px; }
+.skeleton--chip { height: 42px; border-radius: 100px; }
+.skeleton--control { width: 62px; height: 64px; border-radius: 7px; }
+.skeleton-toolbar { display: grid; gap: 14px; margin-bottom: 24px; }
+.skeleton-toolbar__chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.template-card .skeleton--bar { margin-block: 2px; }
+.list-skeleton { display: grid; gap: 12px; }
+.list-skeleton__row { display: flex; align-items: center; gap: 14px; padding: 12px; border: 1px solid var(--border); border-radius: 12px; background: #faf7ef; }
+.list-skeleton__media { flex: none; width: 72px; aspect-ratio: 3 / 4; border-radius: 10px; }
+.list-skeleton__text { display: grid; flex: 1; gap: 8px; }
+@media (max-width: 767px) {
+  .skeleton-controls { display: none; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+  .skeleton::after, .media-shimmer::after { animation: none; display: none; }
 }

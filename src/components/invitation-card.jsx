@@ -1,4 +1,4 @@
-import Image from "next/image";
+import { MediaImage } from "@/components/media-image";
 import { formatDate } from "@/lib/templates";
 
 // Catalog cards show the template as it looks on a phone: previewImageUrl is a mobile screenshot of the demo taken by
@@ -8,7 +8,7 @@ export function InvitationCard({ template, draft, collection = false, className 
   if (template.previewImageUrl && !draft) {
     return (
       <div className={`invitation-art invitation-art--shot ${className}`}>
-        <Image src={template.previewImageUrl} alt="" fill sizes="(max-width: 640px) 90vw, 420px" unoptimized />
+        <MediaImage src={template.previewImageUrl} alt="" fill sizes="(max-width: 640px) 90vw, 420px" unoptimized />
       </div>
     );
   }
@@ -18,7 +18,7 @@ export function InvitationCard({ template, draft, collection = false, className 
 
   return (
     <div className={`invitation-art motif-${template.motif} ${collection ? "invitation-art--collection" : ""} ${photo ? "invitation-art--photo" : ""} ${className}`}>
-      {photo && <Image src={photo} alt="" fill sizes="(max-width: 640px) 90vw, 420px" unoptimized />}
+      {photo && <MediaImage src={photo} alt="" fill sizes="(max-width: 640px) 90vw, 420px" unoptimized />}
       <div className="invitation-art__frame" />
       {!collection && <span className="invitation-art__ornament" aria-hidden="true">✦</span>}
       <div className="invitation-art__copy">
