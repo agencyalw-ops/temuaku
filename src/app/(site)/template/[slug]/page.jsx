@@ -7,6 +7,7 @@ import { FavoriteButton } from "@/components/favorite-button";
 import { ShareButton } from "@/components/share-button";
 import { BundlePicker, TemplateDetailGallery } from "@/components/template-detail";
 import { getTemplate } from "@/lib/catalog";
+import { absoluteUrl, breadcrumbs, jsonLd, pageMetadata, templateDescription } from "@/lib/seo";
 import { formatPrice, toTemplateCard } from "@/lib/templates";
 
 const componentLabels = {
@@ -14,13 +15,51 @@ const componentLabels = {
   music_player: "Musik latar", google_maps: "Peta lokasi", animations: "Animasi halus",
 };
 
+// Title "Name – Undangan Pernikahan Style | Temuaku"; the description is the catalog text when it says more than the
+// name, otherwise it is built from the visible facts (style, features, price). The share card uses the thumbnail.
 export async function generateMetadata({ params }) {
   try {
-    const template = await getTemplate((await params).slug);
-    return template ? { title: template.name, description: template.description } : { title: "Template tidak ditemukan" };
+    const detail = await getTemplate((await params).slug);
+    if (!detail) return { title: "Template tidak ditemukan", robots: { index: false, follow: true } };
+    const style = detail.category?.name ? ` ${detail.category.name}` : "";
+    const image = detail.thumbnailUrl ?? detail.previewImageUrl ?? detail.images?.[0]?.url;
+    return pageMetadata({
+      title: `${detail.name} – Undangan Pernikahan${style}`,
+      description: templateDescription(detail),
+      path: `/template/${detail.slug}`,
+      ...(image && { image: { url: image, alt: `Desain undangan ${detail.name}` } }),
+    });
   } catch {
-    return { title: "Template" };
+    return { title: "Template", robots: { index: false, follow: true } };
   }
+}
+
+// Product with one Offer per bundle at its real price (IDR); no ratings or reviews (there are none).
+function templateJsonLd(detail) {
+  const path = `/template/${detail.slug}`;
+  const images = [detail.thumbnailUrl, ...(detail.images ?? []).map((image) => image.url)].filter(Boolean);
+  return [
+    {
+      "@context": "https://schema.org",
+      "@type": "Product",
+      name: detail.name,
+      description: templateDescription(detail),
+      url: absoluteUrl(path),
+      ...(images.length && { image: [...new Set(images)] }),
+      ...(detail.category?.name && { category: `Undangan pernikahan digital ${detail.category.name}` }),
+      brand: { "@type": "Brand", name: "Temuaku" },
+      offers: (detail.bundles ?? []).map((bundle) => ({
+        "@type": "Offer",
+        name: `Paket ${bundle.name}`,
+        price: String(bundle.price),
+        priceCurrency: "IDR",
+        availability: "https://schema.org/InStock",
+        url: absoluteUrl(path),
+        seller: { "@type": "Organization", name: "Temuaku" },
+      })),
+    },
+    breadcrumbs([{ name: "Beranda", path: "/" }, { name: "Katalog Template", path: "/template" }, { name: detail.name, path }]),
+  ];
 }
 
 export default function TemplatePage({ params }) {
@@ -52,6 +91,7 @@ async function TemplateDetails({ params }) {
 
   return (
     <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(templateJsonLd(detail))} />
       <div className="detail-toolbar">
         <Link className="back-link" href="/template" aria-label="Kembali ke katalog">
           <ArrowLeft size={21} aria-hidden="true" /><span>Kembali ke katalog</span>
@@ -69,7 +109,7 @@ async function TemplateDetails({ params }) {
         </div>
         <TemplateDetailGallery template={template} images={detail.images} />
         <div className="detail-copy">
-          {template.description && <p>{template.description}</p>}
+          <p>{templateDescription(detail)}</p>
           {features.length > 0 && <>
             <h2>Fitur Template</h2>
             <ul className="feature-list">

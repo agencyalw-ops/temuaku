@@ -4,7 +4,16 @@ import { CategoryStrip, CollectionSection, EditorialStatement, EmotionalStatemen
 import { MobileHome } from "@/components/mobile-home";
 import { HomeCatalog } from "@/components/template-catalog";
 import { getCategories, getTemplates } from "@/lib/catalog";
+import { companyJsonLd } from "@/lib/company";
+import { jsonLd, pageMetadata, siteDescription, siteTitle, siteUrl } from "@/lib/seo";
 import { toTemplateCard } from "@/lib/templates";
+
+export const metadata = pageMetadata({ absoluteTitle: siteTitle, description: siteDescription, path: "/" });
+
+const homeJsonLd = [
+  companyJsonLd,
+  { "@context": "https://schema.org", "@type": "WebSite", name: "Temuaku", url: siteUrl + "/", inLanguage: "id-ID", description: siteDescription },
+];
 
 async function LatestTemplates() {
   await connection();
@@ -21,6 +30,7 @@ async function LatestTemplates() {
 export default function HomePage() {
   return (
     <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(homeJsonLd)} />
       <MobileHome />
       <div className="desktop-home">
         <WeddingHero />

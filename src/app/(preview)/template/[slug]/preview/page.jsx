@@ -6,7 +6,7 @@ import { TemplateDemoPreview } from "@/components/invitation-preview";
 import { demoPreviewUrl, getTemplate } from "@/lib/catalog";
 import { toTemplateCard } from "@/lib/templates";
 
-export const metadata = { title: "Pratinjau Template" };
+export const metadata = { title: "Pratinjau Template", robots: { index: false, follow: true } };
 
 export default function PreviewPage({ params }) {
   return (

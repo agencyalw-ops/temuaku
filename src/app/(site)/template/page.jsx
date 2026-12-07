@@ -2,9 +2,33 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { TemplateCatalog } from "@/components/template-catalog";
 import { getCategories, getTemplates } from "@/lib/catalog";
+import { pageMetadata } from "@/lib/seo";
 import { sortOptions, toTemplateCard } from "@/lib/templates";
 
-export const metadata = { title: "Katalog Template" };
+// Plain catalog pages are indexable with a self-canonical URL (page 2+ included); search, filter, sort and favourites
+// views are noindex so they do not compete with the catalog and template pages (they stay reachable for visitors).
+export async function generateMetadata({ searchParams }) {
+  const { q, kategori, urut, halaman, favorit, filter } = await searchParams;
+  const page = Number.parseInt(halaman, 10);
+  const paged = Number.isInteger(page) && page > 1 && page <= 1000 && String(page) === halaman;
+  // A page number past the last catalog page shows an empty list: not indexable.
+  let pastEnd = false;
+  if (paged) {
+    try {
+      const { meta } = await getTemplates({ page: 1, limit: pageSize, sort: "newest" });
+      pastEnd = page > Math.max(1, Math.ceil(meta.total / pageSize));
+    } catch {
+      pastEnd = true;
+    }
+  }
+  const variant = [q, kategori, urut, favorit, filter].some((value) => value !== undefined) || (halaman !== undefined && !paged) || pastEnd;
+  return pageMetadata({
+    title: paged ? `Katalog Template Undangan Pernikahan Digital, Halaman ${page}` : "Katalog Template Undangan Pernikahan Digital",
+    description: "Jelajahi template undangan pernikahan digital Temuaku: lihat desain, fitur, dan harga paket, coba edit dengan data kalian, lalu pilih yang paling cocok.",
+    path: paged ? `/template?halaman=${page}` : "/template",
+    index: !variant,
+  });
+}
 
 const pageSize = 12;
 

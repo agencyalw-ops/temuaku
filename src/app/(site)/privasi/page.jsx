@@ -1,4 +1,5 @@
-export const metadata = { title: "Kebijakan Privasi" };
+// Placeholder copy ("Informasi demo") until the owner publishes the real policy: kept out of search until then.
+export const metadata = { title: "Kebijakan Privasi", robots: { index: false, follow: true } };
 
 export default function PrivacyPage() {
   return (

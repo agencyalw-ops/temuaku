@@ -1,4 +1,5 @@
-export const metadata = { title: "Syarat dan Ketentuan" };
+// Placeholder copy ("Informasi demo") until the owner publishes the real policy: kept out of search until then.
+export const metadata = { title: "Syarat dan Ketentuan", robots: { index: false, follow: true } };
 
 export default function TermsPage() {
   return (
