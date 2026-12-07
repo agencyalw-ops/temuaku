@@ -27,6 +27,7 @@ export default async function sitemap() {
     { url: absoluteUrl("/"), ...(latest && { lastModified: latest }) },
     { url: absoluteUrl("/template"), ...(latest && { lastModified: latest }) },
     { url: absoluteUrl("/tentang") },
+    { url: absoluteUrl("/faq") },
     ...templates.map((item) => ({
       url: absoluteUrl(`/template/${item.slug}`),
       ...(item.publishedAt && { lastModified: item.publishedAt }),
