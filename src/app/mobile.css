@@ -285,6 +285,7 @@
     border: 0;
   }
   .workspace-nav .wordmark-link { justify-self: start; margin: 0; }
+  .workspace-nav__end { display: flex; align-items: center; gap: 8px; }
   .workspace-nav .mobile-nav__trigger { background: #e8ead6; border: 1px solid #d3d9bc; }
   .workspace-nav .back-to-site { display: none; }
   /* Phones: the bottom bar (.mobile-bottom-nav) replaces the dashboard tabs; the Undangan page uses filters. */

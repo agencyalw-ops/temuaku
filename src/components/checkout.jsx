@@ -116,7 +116,7 @@ export function Checkout({ template, bundles, initialBundle, cartItemId = null }
   return (
     <main className="shell checkout-page">
       {cartItemId
-        ? <Link className="back-link" href="/keranjang"><ArrowLeft size={21} aria-hidden="true" /><span>Kembali ke keranjang</span></Link>
+        ? <Link className="back-link" href="/dashboard?view=cart"><ArrowLeft size={21} aria-hidden="true" /><span>Kembali ke keranjang</span></Link>
         : <Link className="back-link" href={`/template/${template.slug}`}><ArrowLeft size={21} aria-hidden="true" /><span>Kembali ke template</span></Link>}
       <h1 className="serif-heading">Checkout</h1>
       <div className="checkout-layout">
@@ -153,7 +153,7 @@ export function Checkout({ template, bundles, initialBundle, cartItemId = null }
             : error && (
               <p className="field-error" role="alert">
                 {errorMessage(error)}{" "}
-                {error.code === "LIMIT_REACHED" && <Link href="/keranjang">Lihat keranjang</Link>}
+                {error.code === "LIMIT_REACHED" && <Link href="/dashboard?view=cart">Lihat keranjang</Link>}
                 {error.code === "PAYMENT_ACTIVE" && error.fields?.orderId && <Link href={`/pesanan/${error.fields.orderId}`}>Lanjutkan pembayaran yang berjalan</Link>}
               </p>
             )}

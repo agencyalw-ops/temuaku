@@ -2,22 +2,25 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Archive, ArrowUpRight, Ellipsis, Eye, FileText, Heart, House, LayoutTemplate, Plus, Receipt, RotateCcw, SquarePen, Trash2, UserRound } from "lucide-react";
-import { useEffect, useId, useState } from "react";
+import { Archive, ArrowUpRight, Ellipsis, Eye, FileText, Heart, House, LayoutTemplate, Plus, Receipt, RotateCcw, ShoppingBag, SquarePen, Trash2, UserRound } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
 import { apiFetch, errorMessage, useApi } from "@/lib/api";
+import { useCartCount } from "@/lib/cart";
 import { formatDateTime, formatPrice, motifFor } from "@/lib/templates";
 import { useSession } from "@/lib/supabase";
 import { formatPhone, normalizePhone } from "@/lib/validation";
 import { SignInRequired, signOut } from "./account";
+import { CartView } from "./cart-page";
 import { VerificationNotice } from "./checkout";
 import { InvitationCard } from "./invitation-card";
 import { orderStatusLabels, refundStatusLabels, StatusBadge } from "./order-detail";
 import { ShareButton } from "./share-button";
-import { MobileNavigation, Wordmark } from "./site-navigation";
+import { CartIconLink, MobileNavigation, Wordmark } from "./site-navigation";
 
 const views = [
   { id: "home", label: "Beranda", icon: House },
   { id: "invitations", label: "Undangan Saya", icon: LayoutTemplate },
+  { id: "cart", label: "Keranjang", icon: ShoppingBag },
   { id: "trash", label: "Sampah", icon: Trash2 },
   { id: "orders", label: "Pesanan", icon: Receipt },
   { id: "profile", label: "Profil", icon: UserRound },
@@ -31,6 +34,7 @@ const filters = [
   { id: "all", label: "Semua" },
   { id: "terbit", label: "Terbit", states: ["PUBLISHED"], count: (counts) => counts.PUBLISHED ?? 0 },
   { id: "draf", label: "Belum terbit", states: ["DRAFT", "UNPUBLISHED"], count: (counts) => (counts.DRAFT ?? 0) + (counts.UNPUBLISHED ?? 0) },
+  { id: "cart", label: "Keranjang" },
   { id: "trash", label: "Sampah", count: (counts) => counts.TRASHED ?? 0 },
 ];
 const stateBadge = { PUBLISHED: "active", DRAFT: "draft", UNPUBLISHED: "draft" };
@@ -108,7 +112,7 @@ function OrdersView() {
     <>
       <section className="workspace-list" aria-label="Riwayat pesanan">
         <h2>Riwayat Pembelian</h2>
-        <p className="field-hint">Berisi pembelian yang sudah dibayar. Pembayaran yang belum selesai atau gagal ada di <Link href="/keranjang">Keranjang</Link>.</p>
+        <p className="field-hint">Berisi pembelian yang sudah dibayar. Pembayaran yang belum selesai atau gagal ada di <Link href="/dashboard?view=cart">Keranjang</Link>.</p>
         {orders.error && <p className="field-error">{errorMessage(orders.error)} <button type="button" className="text-link" onClick={orders.reload}>Coba lagi</button></p>}
         {orders.loading && !orders.data && <p role="status">Memuat pesanan…</p>}
         {orders.data?.length === 0 && <p className="empty-state">Belum ada pembelian.</p>}
@@ -240,12 +244,24 @@ export function Dashboard() {
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const { data, error, loading, reload } = useApi("dashboard");
+  const cartCount = useCartCount("dashboard");
+  const filterBar = useRef(null);
   const returningOrder = params.get("order");
 
   // Midtrans returns here (finish URL); the order page asks the backend for the confirmed status.
   useEffect(() => {
     if (returningOrder && /^[0-9a-f-]{36}$/i.test(returningOrder)) router.replace(`/pesanan/${returningOrder}`);
   }, [returningOrder, router]);
+
+  // Phones: the filter chips scroll sideways; bring the current one (e.g. Keranjang, the last) into view.
+  const filterKey = `${params.get("view")}:${params.get("filter")}`;
+  useEffect(() => {
+    const bar = filterBar.current;
+    const chip = bar?.querySelector('[aria-current="page"]');
+    if (!chip || bar.scrollWidth <= bar.clientWidth) return;
+    const offset = chip.getBoundingClientRect().left - bar.getBoundingClientRect().left;
+    bar.scrollLeft += offset - (bar.clientWidth - chip.offsetWidth) / 2;
+  }, [filterKey, status]);
 
   if (status !== "signed-in" && status !== "loading") return <SignInRequired next={activeView === "home" ? "/dashboard" : `/dashboard?view=${activeView}`} />;
 
@@ -272,17 +288,21 @@ export function Dashboard() {
     : invitations.filter((item) => item.state !== "TRASHED" && (filters.find(({ id }) => id === filter)?.states?.includes(item.state) ?? true));
   const shown = activeView === "home" ? displayed.slice(0, 5) : displayed;
   const name = data?.profile.fullName?.split(" ")[0];
-  const titles = { home: name ? `Halo, ${name}!` : "Halo!", invitations: "Undangan Saya", trash: "Sampah", orders: "Pesanan", profile: "Akun" };
+  const titles = { home: name ? `Halo, ${name}!` : "Halo!", invitations: "Undangan Saya", cart: "Keranjang", trash: "Sampah", orders: "Pesanan", profile: "Akun" };
 
   return (
     <div className="workspace-shell">
       <aside className="workspace-nav">
         <Wordmark />
-        <MobileNavigation path="/dashboard" icon={UserRound} />
+        <div className="workspace-nav__end">
+          <CartIconLink count={cartCount} current={activeView === "cart"} />
+          <MobileNavigation path="/dashboard" icon={UserRound} />
+        </div>
         <nav className="workspace-tabs" aria-label="Dashboard">
           {views.map(({ id, label, icon: Icon }) => (
             <button key={id} type="button" aria-pressed={activeView === id} onClick={() => { setActiveView(id); setNotice(""); }}>
               <Icon size={19} aria-hidden="true" />{label}
+              {id === "cart" && cartCount > 0 && <span className="workspace-tabs__count" aria-label={`${cartCount} item`}>{cartCount}</span>}
             </button>
           ))}
           <Link className="workspace-tabs__favorites" href="/template?favorit=1"><Heart size={19} aria-hidden="true" />Favorit</Link>
@@ -314,7 +334,7 @@ export function Dashboard() {
           {data.pendingOrders.length > 0 && (
             <section className="workspace-list" aria-label="Menunggu pembayaran">
               <h2>Menunggu Pembayaran</h2>
-              <p className="field-hint">Lanjutkan atau batalkan pembayaran dari <Link href="/keranjang">Keranjang</Link>.</p>
+              <p className="field-hint">Lanjutkan atau batalkan pembayaran dari <Link href="/dashboard?view=cart">Keranjang</Link>.</p>
               {data.pendingOrders.map((order) => (
                 <Link key={order.id} className="draft-row history-row" href={`/pesanan/${order.id}`}>
                   <div className="draft-row__copy"><h3>{order.templateName}</h3><p>{order.reference} · <StatusBadge status={order.status} labels={orderStatusLabels} /></p></div>
@@ -324,12 +344,13 @@ export function Dashboard() {
             </section>
           )}
         </>}
-        {["home", "invitations", "trash"].includes(activeView) && (
-          <nav className="invitation-filters" aria-label="Filter undangan">
+        {["home", "invitations", "cart", "trash"].includes(activeView) && (
+          <nav className="invitation-filters" aria-label="Filter undangan" ref={filterBar}>
             {filters.map(({ id, label, count }) => {
-              const current = id === "trash" ? activeView === "trash" : activeView !== "trash" && filter === id;
-              const href = id === "trash" ? "/dashboard?view=trash" : id === "all" ? "/dashboard?view=invitations" : `/dashboard?view=invitations&filter=${id}`;
-              const total = count?.(counts);
+              const own = id === "trash" || id === "cart";
+              const current = own ? activeView === id : !["trash", "cart"].includes(activeView) && filter === id;
+              const href = own ? `/dashboard?view=${id}` : id === "all" ? "/dashboard?view=invitations" : `/dashboard?view=invitations&filter=${id}`;
+              const total = id === "cart" ? cartCount ?? undefined : count?.(counts);
               return (
                 <Link key={id} href={href} scroll={false} replace aria-current={current ? "page" : undefined} onClick={() => setNotice("")}>
                   {label}{data && total !== undefined && <span className="invitation-filters__count">{total}</span>}
@@ -351,6 +372,7 @@ export function Dashboard() {
             )}
           </section>
         )}
+        {activeView === "cart" && <CartView />}
         {activeView === "orders" && <OrdersView />}
         {activeView === "profile" && <ProfileView />}
       </main>
