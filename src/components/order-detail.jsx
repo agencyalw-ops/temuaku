@@ -144,7 +144,8 @@ function RetryOrder({ order }) {
         : state.error && (
           <p className="field-error" role="alert">
             {errorMessage(state.error)}{" "}
-            {state.error.code === "LIMIT_REACHED" && <Link href="/dashboard?view=orders">Lihat pesanan</Link>}
+            {state.error.code === "LIMIT_REACHED" && <Link href="/keranjang">Lihat keranjang</Link>}
+            {state.error.code === "PAYMENT_ACTIVE" && state.error.fields?.orderId && <Link href={`/pesanan/${state.error.fields.orderId}`}>Lanjutkan pembayaran yang berjalan</Link>}
             {state.error.code === "NOT_ELIGIBLE" && <Link href="/template">Lihat template lain</Link>}
           </p>
         )}
