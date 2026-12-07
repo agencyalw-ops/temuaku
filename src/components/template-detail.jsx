@@ -116,7 +116,7 @@ export function BundlePicker({ template, bundles }) {
       {cart.result && (
         <p className="field-hint" role="status">
           {cart.result === "added" ? `${template.name} (${bundle?.name}) ditambahkan ke keranjang.` : "Template dengan paket ini sudah ada di keranjang."}{" "}
-          <Link href="/keranjang">Lihat keranjang</Link>
+          <Link href="/dashboard?view=cart">Lihat keranjang</Link>
         </p>
       )}
       {cart.error && <p className="field-error" role="alert">{errorMessage(cart.error)}</p>}

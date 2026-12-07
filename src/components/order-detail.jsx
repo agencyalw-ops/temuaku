@@ -144,7 +144,7 @@ function RetryOrder({ order }) {
         : state.error && (
           <p className="field-error" role="alert">
             {errorMessage(state.error)}{" "}
-            {state.error.code === "LIMIT_REACHED" && <Link href="/keranjang">Lihat keranjang</Link>}
+            {state.error.code === "LIMIT_REACHED" && <Link href="/dashboard?view=cart">Lihat keranjang</Link>}
             {state.error.code === "PAYMENT_ACTIVE" && state.error.fields?.orderId && <Link href={`/pesanan/${state.error.fields.orderId}`}>Lanjutkan pembayaran yang berjalan</Link>}
             {state.error.code === "NOT_ELIGIBLE" && <Link href="/template">Lihat template lain</Link>}
           </p>
@@ -154,7 +154,7 @@ function RetryOrder({ order }) {
           <RotateCcw size={16} aria-hidden="true" />{" "}
           {state.busy ? "Menyiapkan pembayaran…" : change ? `Bayar ulang ${formatPrice(change.amount)}` : "Bayar ulang"}
         </button>
-        <Link className="button button--outline" href="/keranjang"><ShoppingBag size={16} aria-hidden="true" /> Kembali ke keranjang</Link>
+        <Link className="button button--outline" href="/dashboard?view=cart"><ShoppingBag size={16} aria-hidden="true" /> Kembali ke keranjang</Link>
       </div>
     </div>
   );

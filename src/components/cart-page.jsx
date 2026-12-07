@@ -3,13 +3,11 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, RefreshCw, RotateCcw, ShoppingBag, Trash2, XCircle } from "lucide-react";
+import { RefreshCw, RotateCcw, ShoppingBag, Trash2, XCircle } from "lucide-react";
 import { useState } from "react";
 import { apiFetch, errorMessage, newIdempotencyKey, useApi } from "@/lib/api";
 import { notifyCartChanged } from "@/lib/cart";
 import { formatPrice } from "@/lib/templates";
-import { useSession } from "@/lib/supabase";
-import { SignInRequired } from "./account";
 import { payOrder } from "./checkout";
 
 // Account cart (Cart-first PRD v1.2). Every purchase goes through a cart line and each line is paid on its own. The
@@ -135,9 +133,9 @@ function OtherOrders({ orders, busy, onRun }) {
   );
 }
 
-export function CartPage() {
+// The cart is a view of the dashboard (/dashboard?view=cart), next to the invitations; the dashboard handles sign-in.
+export function CartView() {
   const router = useRouter();
-  const { status } = useSession();
   const { data, error, loading, reload } = useApi("cart");
   const [busy, setBusy] = useState(null);
   const [failure, setFailure] = useState(null);
@@ -175,14 +173,11 @@ export function CartPage() {
     });
   };
 
-  if (status !== "signed-in" && status !== "loading") return <SignInRequired />;
   const items = data?.items ?? [];
   const orders = data?.orders ?? [];
   const activeOrder = failure?.fields?.orderId;
   return (
-    <main className="shell cart-page">
-      <Link className="back-link" href="/template"><ArrowLeft size={21} aria-hidden="true" /><span>Lihat template</span></Link>
-      <h1 className="serif-heading">Keranjang</h1>
+    <section className="cart-page" aria-label="Keranjang">
       {error && <p className="field-error" role="alert">{errorMessage(error)} <button type="button" className="text-link" onClick={reload}>Coba lagi</button></p>}
       {!data && !error && <p role="status">Memuat keranjang…</p>}
       {failure && (
@@ -214,6 +209,6 @@ export function CartPage() {
         </div>
       )}
       {orders.length > 0 && <OtherOrders orders={orders} busy={busy} onRun={payment} />}
-    </main>
+    </section>
   );
 }

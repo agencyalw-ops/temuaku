@@ -39,6 +39,7 @@ const mobileLinks = [
   { href: "/template", label: "Template", icon: LayoutTemplate },
   { href: "/template?favorit=1", label: "Favorit", icon: Heart },
   { href: "/dashboard", label: "Undangan Saya", icon: UserRound },
+  { href: "/dashboard?view=cart", label: "Keranjang", icon: ShoppingBag },
   { href: "/tentang#cara-kerja", label: "Cara Kerja", icon: CircleHelp },
 ];
 
@@ -95,16 +96,22 @@ export function MobileNavigation({ path, icon: Icon = Menu }) {
   );
 }
 
-// Cart icon with the number of lines (account cart; guests see the icon and sign in on the cart page).
-export function CartLink({ path }) {
-  const count = useCartCount(path);
+// Cart icon with the number of lines (account cart; guests see the icon and sign in on the cart view). The cart is a
+// view of the dashboard, next to the invitations.
+export const cartHref = "/dashboard?view=cart";
+
+export function CartIconLink({ count, current = false }) {
   return (
-    <Link href="/keranjang" className="icon-button cart-link" aria-current={path === "/keranjang" ? "page" : undefined}
+    <Link href={cartHref} className="icon-button cart-link" aria-current={current ? "page" : undefined}
       aria-label={count ? `Keranjang, ${count} item` : "Keranjang"}>
       <ShoppingBag size={20} aria-hidden="true" />
       {count > 0 && <span className="cart-link__count" aria-hidden="true">{count > 99 ? "99+" : count}</span>}
     </Link>
   );
+}
+
+export function CartLink({ path }) {
+  return <CartIconLink count={useCartCount(path)} />;
 }
 
 // On routes with runtime params the pathname is only known at request time, so the header streams in with a
