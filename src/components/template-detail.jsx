@@ -3,7 +3,9 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
-import { CalendarDays, Camera, Check, LayoutTemplate } from "lucide-react";
+import { CalendarDays, Camera, Check, LayoutTemplate, ShoppingBag } from "lucide-react";
+import { errorMessage } from "@/lib/api";
+import { addToCart } from "@/lib/cart";
 import { formatBytes, formatPrice } from "@/lib/templates";
 import { useSession } from "@/lib/supabase";
 import { AuthDialog } from "./account";
@@ -60,10 +62,27 @@ function bundleFacts(bundle) {
 // Bundle choice → checkout. Prices come from the catalog; the checkout quote recalculates them on the server.
 export function BundlePicker({ template, bundles }) {
   const [selected, setSelected] = useState(bundles[0]?.id ?? "");
-  const [signIn, setSignIn] = useState(false);
+  const [signIn, setSignIn] = useState(null);
+  const [cart, setCart] = useState({ busy: false, result: null, error: null });
   const { status } = useSession();
   const bundle = bundles.find((item) => item.id === selected);
   const checkout = `/checkout?template=${encodeURIComponent(template.slug)}&paket=${encodeURIComponent(bundle?.id ?? "")}`;
+
+  // "Tambahkan ke Keranjang": saved on the account (sign in first); the same template + bundle is kept once.
+  async function addCart() {
+    if (status === "signed-out") {
+      setSignIn(`/template/${template.slug}#paket`);
+      return;
+    }
+    if (cart.busy || !bundle) return;
+    setCart({ busy: true, result: null, error: null });
+    try {
+      await addToCart(template.id, bundle.id);
+      setCart({ busy: false, result: "added", error: null });
+    } catch (error) {
+      setCart({ busy: false, result: error?.code === "ALREADY_IN_CART" ? "exists" : null, error: error?.code === "ALREADY_IN_CART" ? null : error });
+    }
+  }
   // Not signed in: sign in or sign up in a dialog first, then continue to the checkout.
   const askSignIn = status === "signed-out";
   if (!bundles.length) {
@@ -75,7 +94,8 @@ export function BundlePicker({ template, bundles }) {
       <div className="bundle-list" role="radiogroup" aria-label="Paket">
         {bundles.map((item) => (
           <label key={item.id} className="bundle-option" data-selected={item.id === selected}>
-            <input type="radio" name="bundle" value={item.id} checked={item.id === selected} onChange={() => setSelected(item.id)} />
+            <input type="radio" name="bundle" value={item.id} checked={item.id === selected}
+              onChange={() => { setSelected(item.id); setCart({ busy: false, result: null, error: null }); }} />
             <span className="bundle-option__head"><strong>{item.name}</strong><span>{formatPrice(item.price)}</span></span>
             {item.description && <span className="bundle-option__copy">{item.description}</span>}
             <ul className="feature-list">
@@ -84,11 +104,23 @@ export function BundlePicker({ template, bundles }) {
           </label>
         ))}
       </div>
-      <Link className="button button--forest" href={checkout}
-        onClick={(event) => { if (askSignIn) { event.preventDefault(); setSignIn(true); } }}>
-        Beli {bundle?.name ?? "paket"}
-      </Link>
-      <AuthDialog open={signIn} next={checkout} onClose={() => setSignIn(false)} />
+      <div className="bundle-picker__actions">
+        <Link className="button button--forest" href={checkout}
+          onClick={(event) => { if (askSignIn) { event.preventDefault(); setSignIn(checkout); } }}>
+          Beli {bundle?.name ?? "paket"}
+        </Link>
+        <button type="button" className="button button--outline" onClick={addCart} disabled={cart.busy || status === "loading"}>
+          <ShoppingBag size={16} aria-hidden="true" /> {cart.busy ? "Menambahkan…" : "Tambahkan ke Keranjang"}
+        </button>
+      </div>
+      {cart.result && (
+        <p className="field-hint" role="status">
+          {cart.result === "added" ? `${template.name} (${bundle?.name}) ditambahkan ke keranjang.` : "Template dengan paket ini sudah ada di keranjang."}{" "}
+          <Link href="/keranjang">Lihat keranjang</Link>
+        </p>
+      )}
+      {cart.error && <p className="field-error" role="alert">{errorMessage(cart.error)}</p>}
+      <AuthDialog open={Boolean(signIn)} next={signIn ?? checkout} onClose={() => setSignIn(null)} />
     </div>
   );
 }

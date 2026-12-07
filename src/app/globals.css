@@ -61,6 +61,10 @@ a, button, input, textarea, select { -webkit-tap-highlight-color: transparent; }
 .wordmark--light { color: var(--background); }
 .desktop-nav { display: flex; align-items: center; gap: clamp(20px, 2.65vw, 38px); font-size: .9rem; font-weight: 650; }
 .desktop-nav a:hover, .desktop-nav a[aria-current="page"], .mobile-nav a[aria-current="page"] { text-decoration: underline; text-underline-offset: .32em; }
+.nav-end { display: flex; align-items: center; gap: clamp(14px, 2.2vw, 30px); }
+.cart-link { width: 42px; height: 42px; }
+.cart-link[aria-current="page"] { background: var(--border); }
+.cart-link__count { position: absolute; top: -5px; right: -5px; min-width: 20px; height: 20px; padding-inline: 5px; border-radius: 10px; background: #ac491d; color: #fff; font-size: .7rem; font-weight: 800; line-height: 20px; text-align: center; }
 .nav-login { display: inline-flex; min-height: 40px; align-items: center; padding-inline: 19px; border: 1px solid #a8b09c; border-radius: 30px; }
 .mobile-nav { display: none; }
 .mobile-menu:not([open]) { display: none; }
