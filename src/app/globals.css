@@ -193,6 +193,13 @@ address.footer-contact { font-style: normal; }
 .text-page p:not(.eyebrow) { max-width: 58ch; color: var(--muted); }
 .text-page .button { margin-top: 20px; }
 .company-contact { margin-top: 34px; max-width: 58ch; }
+.faq-list { display: grid; gap: 28px; max-width: 64ch; margin-top: 36px; }
+.faq-item h2 { margin-bottom: 8px; font-size: 1.08rem; font-weight: 750; line-height: 1.35; }
+.faq-item p + p, .faq-item :is(ul, ol) + p { margin-top: 8px; }
+.faq-item :is(ul, ol) { display: grid; gap: 4px; margin: 6px 0 0; padding-left: 1.3em; color: var(--muted); }
+.faq-item ul { list-style: disc; }
+.faq-item ol { list-style: decimal; }
+.faq-page > p a { text-decoration: underline; text-underline-offset: .2em; }
 .company-contact h2 { font-size: 1.05rem; font-weight: 700; margin-bottom: 12px; }
 .company-contact dl { display: grid; gap: 10px; }
 .company-contact dl > div { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 4px 16px; }
