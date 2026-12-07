@@ -183,6 +183,7 @@ a, button, input, textarea, select { -webkit-tap-highlight-color: transparent; }
 .footer-main nav, .footer-contact { display: grid; gap: 6px; font-size: .88rem; }
 .footer-main p { margin-top: 9px; color: var(--muted); font-size: .88rem; }
 .footer-contact span { color: var(--muted); }
+address.footer-contact { font-style: normal; }
 .footer-bottom { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px 20px; border-top: 1px solid var(--border); margin-top: 31px; padding-top: 17px; font-size: .79rem; color: var(--muted); }
 .footer-bottom > div { display: flex; gap: 10px 23px; flex-wrap: wrap; }
 .site-footer a:hover:not(.wordmark-link) { text-decoration: underline; text-underline-offset: .25em; }
@@ -190,6 +191,14 @@ a, button, input, textarea, select { -webkit-tap-highlight-color: transparent; }
 .text-page h1 { margin-block: 12px 22px; }
 .text-page p:not(.eyebrow) { max-width: 58ch; color: var(--muted); }
 .text-page .button { margin-top: 20px; }
+.company-contact { margin-top: 34px; max-width: 58ch; }
+.company-contact h2 { font-size: 1.05rem; font-weight: 700; margin-bottom: 12px; }
+.company-contact dl { display: grid; gap: 10px; }
+.company-contact dl > div { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 4px 16px; }
+.company-contact dt { color: var(--muted); font-size: .88rem; }
+.company-contact dd { margin: 0; overflow-wrap: anywhere; }
+.company-contact a { text-decoration: underline; text-underline-offset: .25em; }
+@media (max-width: 767px) { .company-contact dl > div { grid-template-columns: 1fr; } }
 .back-link { display: inline-flex; min-height: 44px; align-items: center; gap: 8px; width: fit-content; font-size: .88rem; font-weight: 650; }
 .back-link:hover { text-decoration: underline; text-underline-offset: .25em; }
 
@@ -233,7 +242,7 @@ a, button, input, textarea, select { -webkit-tap-highlight-color: transparent; }
   .final-cta h2 { font-size: clamp(2.75rem, 12vw, 4.4rem); }
   .footer-main { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .footer-main > :first-child { grid-column: 1 / -1; }
-  .footer-contact { overflow-wrap: anywhere; }
+  .footer-contact { grid-column: 1 / -1; overflow-wrap: anywhere; }
 }
 @media (max-width: 360px) {
   :root { --page-padding: 16px; }
