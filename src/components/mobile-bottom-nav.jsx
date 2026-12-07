@@ -6,10 +6,11 @@ import { Suspense } from "react";
 import { History, House, LayoutGrid, Mail, UserRound } from "lucide-react";
 import { useCartCount } from "@/lib/cart";
 import { useSession } from "@/lib/supabase";
+import { guestLinkClick } from "./account";
 
 // Mobile Page System PRD §2: app-like bottom navigation on phones (CSS shows it below 768px only). It supplements
-// the header menu and the dashboard tabs; it reuses the existing pages. Protected destinations send guests to the
-// existing login with a same-site return path.
+// the header menu and the dashboard tabs; it reuses the existing pages. Protected destinations open the login popup
+// for guests and continue there after signing in.
 const items = [
   { id: "home", label: "Beranda", href: "/", icon: House },
   { id: "templates", label: "Template", href: "/template", icon: LayoutGrid },
@@ -45,7 +46,7 @@ function Bar({ path, view }) {
   return (
     <nav className="mobile-bottom-nav" aria-label="Navigasi utama">
       {items.map(({ id, label, href, icon: Icon, private: needsAccount }) => (
-        <Link key={id} href={needsAccount && status === "signed-out" ? `/masuk?next=${encodeURIComponent(href)}` : href}
+        <Link key={id} href={href} onClick={needsAccount ? (event) => guestLinkClick(event, status, href) : undefined}
           aria-current={active === id ? "page" : undefined}
           aria-label={id === "invitations" && cartCount > 0 ? `${label}, ${cartCount} item di keranjang` : undefined}>
           <Icon size={21} strokeWidth={active === id ? 2.3 : 1.8} aria-hidden="true" />

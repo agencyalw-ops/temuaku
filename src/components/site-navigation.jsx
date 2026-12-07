@@ -6,6 +6,7 @@ import { CircleHelp, Heart, House, LayoutTemplate, Menu, ShoppingBag, UserRound,
 import { Suspense, useEffect, useId, useRef, useState } from "react";
 import { useCartCount } from "@/lib/cart";
 import { useSession } from "@/lib/supabase";
+import { guestLinkClick } from "./account";
 
 export function Wordmark({ light = false, link = true }) {
   const name = (
@@ -28,6 +29,7 @@ function NavLinks({ path }) {
       key={href} href={href}
       aria-current={path === href || path.startsWith(`${href}/`) ? "page" : undefined}
       className={href === "/dashboard" ? "nav-login" : undefined}
+      onClick={href === "/dashboard" ? (event) => guestLinkClick(event, status, href) : undefined}
     >
       {label}
     </Link>
@@ -38,8 +40,8 @@ const mobileLinks = [
   { href: "/", label: "Beranda", icon: House },
   { href: "/template", label: "Template", icon: LayoutTemplate },
   { href: "/template?favorit=1", label: "Favorit", icon: Heart },
-  { href: "/dashboard", label: "Undangan Saya", icon: UserRound },
-  { href: "/dashboard?view=cart", label: "Keranjang", icon: ShoppingBag },
+  { href: "/dashboard", label: "Undangan Saya", icon: UserRound, private: true },
+  { href: "/dashboard?view=cart", label: "Keranjang", icon: ShoppingBag, private: true },
   { href: "/tentang#cara-kerja", label: "Cara Kerja", icon: CircleHelp },
 ];
 
@@ -47,6 +49,7 @@ export function MobileNavigation({ path, icon: Icon = Menu }) {
   const [open, setOpen] = useState(false);
   const dialog = useRef(null);
   const dialogId = useId();
+  const { status } = useSession();
 
   useEffect(() => {
     const mobile = window.matchMedia("(max-width: 767px)");
@@ -79,8 +82,12 @@ export function MobileNavigation({ path, icon: Icon = Menu }) {
           </button>
         </div>
         <nav className="shell mobile-menu__links" aria-label="Menu seluler">
-          {mobileLinks.map(({ href, label, icon: ItemIcon }) => (
-            <Link key={href} href={href} aria-current={path === href ? "page" : undefined} onClick={() => dialog.current.close()}>
+          {mobileLinks.map(({ href, label, icon: ItemIcon, private: needsAccount }) => (
+            <Link key={href} href={href} aria-current={path === href ? "page" : undefined}
+              onClick={(event) => {
+                dialog.current.close();
+                if (needsAccount) guestLinkClick(event, status, href);
+              }}>
               <ItemIcon size={21} aria-hidden="true" />{label}
             </Link>
           ))}
@@ -96,15 +103,16 @@ export function MobileNavigation({ path, icon: Icon = Menu }) {
   );
 }
 
-// Cart icon with the number of lines (account cart; guests see the icon and sign in on the cart view). The cart is a
+// Cart icon with the number of lines (account cart; guests see the icon and sign in in the login popup). The cart is a
 // view of the dashboard, next to the invitations. Phones hide the count here: the red alert sits on the Undangan item
 // of the bottom bar and on the Keranjang filter.
 const cartHref = "/dashboard?view=cart";
 
 export function CartLink({ path }) {
   const count = useCartCount(path);
+  const { status } = useSession();
   return (
-    <Link href={cartHref} className="icon-button cart-link" aria-label={count ? `Keranjang, ${count} item` : "Keranjang"}>
+    <Link href={cartHref} className="icon-button cart-link" onClick={(event) => guestLinkClick(event, status, cartHref)} aria-label={count ? `Keranjang, ${count} item` : "Keranjang"}>
       <ShoppingBag size={20} aria-hidden="true" />
       {count > 0 && <span className="cart-link__count" aria-hidden="true">{count > 99 ? "99+" : count}</span>}
     </Link>
