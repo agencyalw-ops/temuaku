@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Eye, EyeOff, LockKeyhole, Mail, Phone, UserRound, X } from "lucide-react";
 import { apiFetch } from "@/lib/api";
@@ -22,7 +22,7 @@ export function SignInRequired({ next }) {
   return (
     <main className="shell auth-screen">
       <AuthPanel key={mode} mode={mode} next={target} onModeChange={setMode}
-        intro={mode === "login" ? "Halaman ini hanya untuk pemilik akun. Masuk untuk melanjutkan." : "Buat akun untuk melanjutkan."} />
+        intro={{ login: "Halaman ini hanya untuk pemilik akun. Masuk untuk melanjutkan.", register: "Buat akun untuk melanjutkan." }[mode]} />
     </main>
   );
 }
@@ -235,7 +235,9 @@ export function AuthPanel({ mode, next: target, onModeChange, intro, navigate = 
       {mode === "register" && input("phone", "Nomor HP", "tel", "tel", Phone, "Contoh 0812-3456-7890", "tel")}
       {mode !== "forgot" && input("password", mode === "reset" ? "Kata sandi baru" : "Kata sandi", "password",
         mode === "login" ? "current-password" : "new-password", LockKeyhole, mode === "login" ? "Masukkan kata sandi" : "Minimal 8 karakter")}
-      {mode === "login" && <Link className="auth-panel__forgot" href="/lupa-sandi">Lupa kata sandi?</Link>}
+      {mode === "login" && (onModeChange
+        ? <button type="button" className="auth-panel__forgot" onClick={() => switchMode("forgot")}>Lupa kata sandi?</button>
+        : <Link className="auth-panel__forgot" href="/lupa-sandi">Lupa kata sandi?</Link>)}
       {notice && <p className="auth-panel__notice" role="status">{notice}</p>}
       <button className="button button--forest auth-panel__submit" type="submit" disabled={busy}>{busy ? "Memproses…" : text.action}</button>
       {(mode === "login" || mode === "register") && <>
@@ -248,6 +250,9 @@ export function AuthPanel({ mode, next: target, onModeChange, intro, navigate = 
             : <Link href={otherHref}>{otherLabel}</Link>}
         </p>
       </>}
+      {mode === "forgot" && onModeChange && (
+        <p className="auth-panel__switch"><button type="button" onClick={() => switchMode("login")}>Kembali ke Masuk</button></p>
+      )}
     </form>
   );
 }
@@ -262,14 +267,21 @@ export function AuthForm({ mode }) {
   return <main className="shell auth-screen"><AuthPanel mode={mode} next={next} /></main>;
 }
 
-// Opened by "Beli" when nobody is signed in: sign in or sign up here, then continue to `next` (the checkout). Rendered on
-// <body> so the page's own typography does not reach it.
-export function AuthDialog({ open, next, onClose }) {
+// Sign-in and sign-up intros; the forgot-password mode keeps its own.
+const dialogIntros = {
+  purchase: { login: "Masuk dulu untuk melanjutkan pembelian.", register: "Daftar dulu untuk melanjutkan pembelian." },
+  account: { login: "Masuk untuk mengelola undangan, keranjang, dan pesanan Anda.", register: "Buat akun untuk mulai membuat undangan." },
+};
+
+// Sign in, sign up or reset the password in a popup, then continue to `next`. Opened by "Beli" (purpose "purchase")
+// and, for guests, by every link to the account area (purpose "account", see LoginDialogHost). Rendered on <body> so
+// the page's own typography does not reach it.
+export function AuthDialog({ open, next, onClose, purpose = "purchase" }) {
   if (!open) return null;
-  return createPortal(<AuthDialogBox next={next} onClose={onClose} />, document.body);
+  return createPortal(<AuthDialogBox next={next} onClose={onClose} purpose={purpose} />, document.body);
 }
 
-function AuthDialogBox({ next, onClose }) {
+function AuthDialogBox({ next, onClose, purpose }) {
   const ref = useRef(null);
   const [mode, setMode] = useState("login");
   useEffect(() => {
@@ -278,10 +290,12 @@ function AuthDialogBox({ next, onClose }) {
     return () => dialog.close();
   }, []);
   return (
-    <dialog ref={ref} className="auth-dialog" aria-label={copy[mode].title} onClose={onClose}
+    // A close event from an earlier close() can arrive after the dialog was shown again (effects run twice in
+    // development): only a dialog that is really closed reports back.
+    <dialog ref={ref} className="auth-dialog" aria-label={copy[mode].title} onClose={(event) => { if (!event.currentTarget.open) onClose(); }}
       onClick={(event) => { if (event.target === ref.current) onClose(); }}>
       <AuthPanel key={mode} mode={mode} next={next} onModeChange={setMode} navigate="push"
-        intro={mode === "login" ? "Masuk dulu untuk melanjutkan pembelian." : "Daftar dulu untuk melanjutkan pembelian."} />
+        intro={dialogIntros[purpose][mode]} />
       {/* After the form, so opening the dialog focuses the first field rather than this button. */}
       <button type="button" className="auth-dialog__close" onClick={onClose} aria-label="Tutup"><X size={20} aria-hidden="true" /></button>
     </dialog>
@@ -310,4 +324,41 @@ export function AuthCallback() {
     );
   }
   return <main className="shell text-page"><p role="status">Menyelesaikan login…</p></main>;
+}
+
+// One popup for the whole site: links to account pages call openLogin(next) for guests instead of leaving the page.
+const loginEvent = "temuaku:login";
+
+export function openLogin(next) {
+  window.dispatchEvent(new CustomEvent(loginEvent, { detail: { next } }));
+}
+
+// Click handler for a link to an account page: guests get the login popup, everyone else follows the link. Modified
+// clicks (new tab, new window) keep the browser's own behaviour.
+export function guestLinkClick(event, status, next) {
+  if (status !== "signed-out" || event.defaultPrevented || event.button !== 0) return false;
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return false;
+  event.preventDefault();
+  openLogin(next);
+  return true;
+}
+
+export function LoginDialogHost() {
+  return <Suspense fallback={null}><LoginDialogOnPath /></Suspense>;
+}
+
+function LoginDialogOnPath() {
+  const path = usePathname();
+  const { status } = useSession();
+  const [request, setRequest] = useState(null);
+  useEffect(() => {
+    function show(event) {
+      setRequest({ next: event.detail?.next || "/dashboard", path: window.location.pathname });
+    }
+    window.addEventListener(loginEvent, show);
+    return () => window.removeEventListener(loginEvent, show);
+  }, []);
+  // Closes by itself once signed in (AuthPanel then goes to `next`) or when the visitor leaves the page.
+  const open = Boolean(request) && status !== "signed-in" && request.path === path;
+  return <AuthDialog open={open} next={request?.next} purpose="account" onClose={() => setRequest(null)} />;
 }
