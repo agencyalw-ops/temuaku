@@ -31,6 +31,8 @@ export const metadata = {
   title: { default: siteTitle, template: "%s | Temuaku" },
   description: siteDescription,
   applicationName: "Temuaku",
+  // Google Search Console ownership (public token; the domain property is verified by the DNS TXT record instead).
+  verification: { google: "J6dlDWBz90nMRApG01Dsqh1VXBK7o7ahn40CmG4C3YA" },
   openGraph: { type: "website", locale: "id_ID", siteName: "Temuaku", title: siteTitle, description: siteDescription, images: [defaultImage] },
   twitter: { card: "summary_large_image", title: siteTitle, description: siteDescription, images: [defaultImage.url] },
   ...(!indexable && { robots: { index: false, follow: false } }),
