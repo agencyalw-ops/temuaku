@@ -5,6 +5,7 @@
 .field-error { color: #a1361b; font-size: .84rem; font-weight: 650; }
 .notice-box { display: grid; gap: 8px; justify-items: start; padding: 12px 14px; border: 1px solid #e6c9ae; border-radius: 10px; background: #fbeee2; color: #6f3417; font-size: .9rem; margin-block: 10px; }
 .status-badge--muted { background: #e8e6df; color: var(--muted); }
+.status-badge--danger { background: #f6dedb; color: #8a2a1d; }
 
 .bundle-picker { display: grid; gap: 14px; margin-top: 30px; scroll-margin-top: 20px; }
 .bundle-picker h2 { font-size: 1.25rem; font-weight: 750; }
@@ -62,6 +63,10 @@
 .history-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 .history-row { grid-template-columns: minmax(0, 1fr) auto; }
 .history-row:hover { border-color: #c9c2b4; }
+/* History rows have no thumbnail: on phones they must not take the 56px image column of invitation rows (names broke
+   into one syllable per line); on very narrow screens the price moves to its own line. */
+@media (max-width: 767px) { .workspace-list .draft-row.history-row { grid-template-columns: minmax(0, 1fr) auto; } }
+@media (max-width: 420px) { .workspace-list .draft-row.history-row { grid-template-columns: minmax(0, 1fr); gap: 4px; } }
 
 .upload-progress { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: .85rem; font-weight: 600; }
 .upload-progress progress { flex: 1 1 160px; height: 8px; accent-color: var(--deep-teal); }
@@ -102,10 +107,17 @@
 .cart-line__body { display: grid; gap: 6px; min-width: 0; justify-items: start; }
 .cart-line__name { font-size: 1.05rem; font-weight: 750; }
 .cart-line__meta { color: var(--muted); font-size: .9rem; }
-.cart-line__bundle { display: grid; gap: 4px; color: var(--muted); font-size: .85rem; }
-.cart-line__bundle select { min-height: 40px; max-width: 280px; padding-inline: 10px; border: 1px solid var(--border); border-radius: 8px; background: #fff; color: var(--foreground); font: inherit; }
+.cart-line__bundle { justify-self: stretch; min-width: 0; display: grid; gap: 4px; color: var(--muted); font-size: .85rem; }
+.cart-line__bundle select { width: 100%; min-width: 0; min-height: 40px; max-width: 280px; padding-inline: 10px; border: 1px solid var(--border); border-radius: 8px; background: #fff; color: var(--foreground); font: inherit; }
 .cart-line__actions { display: grid; gap: 8px; }
-.cart-line__actions .button { justify-content: center; }
+.cart-line__actions .button { justify-content: center; min-width: 0; }
+.cart-line__status { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.cart-line__note { max-width: 52ch; color: var(--muted); font-size: .85rem; }
+.cart-line__note a, .cart-orders a.cart-line__name { text-decoration: underline; text-underline-offset: .2em; }
+.cart-line__ref { overflow-wrap: anywhere; }
+.cart-line--order { grid-template-columns: minmax(0, 1fr) auto; }
+.cart-orders { display: grid; gap: 10px; margin-top: 10px; }
+.cart-orders h2 { font-size: 1.15rem; font-weight: 750; }
 .cart-summary { position: sticky; top: 16px; }
 .cart-empty { display: grid; gap: 12px; justify-items: center; padding: 48px 16px; color: var(--muted); text-align: center; }
 @media (max-width: 767px) {
@@ -114,4 +126,8 @@
   .cart-line { grid-template-columns: 72px minmax(0, 1fr); }
   .cart-line__media { width: 72px; }
   .cart-line__actions { grid-column: 1 / -1; grid-template-columns: 1fr 1fr; }
+  .cart-line--order { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 360px) {
+  .cart-line__actions { grid-template-columns: minmax(0, 1fr); }
 }

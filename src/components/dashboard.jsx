@@ -107,10 +107,11 @@ function OrdersView() {
   return (
     <>
       <section className="workspace-list" aria-label="Riwayat pesanan">
-        <h2>Riwayat Pesanan</h2>
+        <h2>Riwayat Pembelian</h2>
+        <p className="field-hint">Berisi pembelian yang sudah dibayar. Pembayaran yang belum selesai atau gagal ada di <Link href="/keranjang">Keranjang</Link>.</p>
         {orders.error && <p className="field-error">{errorMessage(orders.error)} <button type="button" className="text-link" onClick={orders.reload}>Coba lagi</button></p>}
         {orders.loading && !orders.data && <p role="status">Memuat pesanan…</p>}
-        {orders.data?.length === 0 && <p className="empty-state">Belum ada pesanan.</p>}
+        {orders.data?.length === 0 && <p className="empty-state">Belum ada pembelian.</p>}
         {orders.data?.map((order) => (
           <Link key={order.id} className="draft-row history-row" href={`/pesanan/${order.id}`}>
             <div className="draft-row__copy">
@@ -313,6 +314,7 @@ export function Dashboard() {
           {data.pendingOrders.length > 0 && (
             <section className="workspace-list" aria-label="Menunggu pembayaran">
               <h2>Menunggu Pembayaran</h2>
+              <p className="field-hint">Lanjutkan atau batalkan pembayaran dari <Link href="/keranjang">Keranjang</Link>.</p>
               {data.pendingOrders.map((order) => (
                 <Link key={order.id} className="draft-row history-row" href={`/pesanan/${order.id}`}>
                   <div className="draft-row__copy"><h3>{order.templateName}</h3><p>{order.reference} · <StatusBadge status={order.status} labels={orderStatusLabels} /></p></div>

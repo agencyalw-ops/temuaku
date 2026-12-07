@@ -150,7 +150,13 @@ export function Checkout({ template, bundles, initialBundle, cartItemId = null }
             </dl>
           ) : !current.error && <p role="status">Menghitung harga…</p>}
           {error?.code === "EMAIL_NOT_VERIFIED" ? <VerificationNotice email={session?.user?.email} />
-            : error && <p className="field-error" role="alert">{errorMessage(error)} {error.code === "LIMIT_REACHED" && <Link href="/dashboard?view=orders">Lihat pesanan</Link>}</p>}
+            : error && (
+              <p className="field-error" role="alert">
+                {errorMessage(error)}{" "}
+                {error.code === "LIMIT_REACHED" && <Link href="/keranjang">Lihat keranjang</Link>}
+                {error.code === "PAYMENT_ACTIVE" && error.fields?.orderId && <Link href={`/pesanan/${error.fields.orderId}`}>Lanjutkan pembayaran yang berjalan</Link>}
+              </p>
+            )}
           <button type="button" className="button button--forest" onClick={pay} disabled={busy || !current.data || !bundle}>
             {busy ? "Menyiapkan pembayaran…" : "Bayar dengan Midtrans"}
           </button>
