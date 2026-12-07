@@ -100,7 +100,7 @@ export function TemplateCatalog({ templates, meta, categories, filters, onlyFavo
   const shown = onlyFavorites ? templates.filter((item) => favorites.includes(item.slug)) : templates;
   const pages = meta ? Math.max(1, Math.ceil(meta.total / meta.limit)) : 1;
 
-  function navigate(changes) {
+  function hrefFor(changes) {
     const next = { ...filters, page: 1, ...changes };
     const params = new URLSearchParams();
     if (next.q) params.set("q", next.q);
@@ -109,7 +109,22 @@ export function TemplateCatalog({ templates, meta, categories, filters, onlyFavo
     if (next.page > 1) params.set("halaman", String(next.page));
     if (onlyFavorites) params.set("favorit", "1");
     if (filtersOpen) params.set("filter", "1");
-    startTransition(() => router.replace(`${pathname}${params.size ? `?${params}` : ""}`, { scroll: false }));
+    return `${pathname}${params.size ? `?${params}` : ""}`;
+  }
+
+  function navigate(changes) {
+    startTransition(() => router.replace(hrefFor(changes), { scroll: false }));
+  }
+
+  // Previous/next are real links (crawlable pagination with self-canonical pages); a click still navigates in place.
+  function pageLink(page, enabled, label) {
+    if (!enabled) return <span className="button button--outline" aria-disabled="true">{label}</span>;
+    return (
+      <Link className="button button--outline" href={hrefFor({ page })} scroll={false} aria-disabled={pending || undefined}
+        onClick={(event) => { event.preventDefault(); if (!pending) navigate({ page }); }}>
+        {label}
+      </Link>
+    );
   }
 
   function resetFilters() {
@@ -180,8 +195,8 @@ export function TemplateCatalog({ templates, meta, categories, filters, onlyFavo
                 )}
                 {pages > 1 && !onlyFavorites && (
                   <nav className="catalog-pagination" aria-label="Halaman katalog">
-                    <button type="button" className="button button--outline" disabled={filters.page <= 1 || pending} onClick={() => navigate({ page: filters.page - 1 })}>Sebelumnya</button>
-                    <button type="button" className="button button--outline" disabled={filters.page >= pages || pending} onClick={() => navigate({ page: filters.page + 1 })}>Berikutnya</button>
+                    {pageLink(filters.page - 1, filters.page > 1, "Sebelumnya")}
+                    {pageLink(filters.page + 1, filters.page < pages, "Berikutnya")}
                   </nav>
                 )}
               </>

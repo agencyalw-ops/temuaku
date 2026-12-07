@@ -1,12 +1,17 @@
 import { FinalCTA, HowItWorks } from "@/components/landing-sections";
 import { company, companyAddress, companyJsonLd } from "@/lib/company";
+import { breadcrumbs, jsonLd, pageMetadata } from "@/lib/seo";
 
-export const metadata = { title: "Tentang Kami" };
+export const metadata = pageMetadata({
+  title: "Tentang Kami",
+  description: "Temuaku membantu pasangan menyusun undangan pernikahan digital: pilih desain, isi detail acara, lalu bagikan link undangan. Hubungi kami lewat email atau WhatsApp.",
+  path: "/tentang",
+});
 
 export default function AboutPage() {
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(companyJsonLd).replace(/</g, "\\u003c") }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd([companyJsonLd, breadcrumbs([{ name: "Beranda", path: "/" }, { name: "Tentang Kami", path: "/tentang" }])])} />
       <section className="shell text-page">
         <p className="eyebrow">Temuaku Studio</p>
         <h1 className="serif-heading">Tentang Temuaku</h1>
