@@ -97,21 +97,18 @@ export function MobileNavigation({ path, icon: Icon = Menu }) {
 }
 
 // Cart icon with the number of lines (account cart; guests see the icon and sign in on the cart view). The cart is a
-// view of the dashboard, next to the invitations.
-export const cartHref = "/dashboard?view=cart";
+// view of the dashboard, next to the invitations. Phones hide the count here: the red alert sits on the Undangan item
+// of the bottom bar and on the Keranjang filter.
+const cartHref = "/dashboard?view=cart";
 
-export function CartIconLink({ count, current = false }) {
+export function CartLink({ path }) {
+  const count = useCartCount(path);
   return (
-    <Link href={cartHref} className="icon-button cart-link" aria-current={current ? "page" : undefined}
-      aria-label={count ? `Keranjang, ${count} item` : "Keranjang"}>
+    <Link href={cartHref} className="icon-button cart-link" aria-label={count ? `Keranjang, ${count} item` : "Keranjang"}>
       <ShoppingBag size={20} aria-hidden="true" />
       {count > 0 && <span className="cart-link__count" aria-hidden="true">{count > 99 ? "99+" : count}</span>}
     </Link>
   );
-}
-
-export function CartLink({ path }) {
-  return <CartIconLink count={useCartCount(path)} />;
 }
 
 // On routes with runtime params the pathname is only known at request time, so the header streams in with a

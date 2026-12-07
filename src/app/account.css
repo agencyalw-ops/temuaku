@@ -103,7 +103,6 @@
   .workspace-main .cart-layout { grid-template-columns: minmax(0, 1fr); }
   .workspace-main .cart-summary { position: static; }
 }
-.workspace-nav__end { display: none; }
 .workspace-tabs__count { min-width: 22px; margin-left: auto; padding: 1px 7px; border-radius: 100px; background: #ac491d; color: #fff; font-size: .72rem; font-weight: 800; text-align: center; }
 .cart-layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 24px; align-items: start; }
 .cart-list { display: grid; gap: 12px; list-style: none; margin: 0; padding: 0; }
