@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { CalendarDays, Camera, Check, LayoutTemplate, ShoppingBag } from "lucide-react";
 import { errorMessage } from "@/lib/api";
+import { orderChannels } from "@/lib/order";
 import { addToCart } from "@/lib/cart";
 import { formatBytes, formatPrice } from "@/lib/templates";
 import { useSession } from "@/lib/supabase";
@@ -11,6 +12,7 @@ import { AuthDialog } from "./account";
 import { FavoriteButton } from "./favorite-button";
 import { InvitationCard } from "./invitation-card";
 import { MediaImage } from "./media-image";
+import { WhatsAppOrder } from "./whatsapp-order";
 
 export function TemplateDetailGallery({ template, images = [] }) {
   const photo = images.find((image) => image.url);
@@ -59,8 +61,9 @@ function bundleFacts(bundle) {
   ].filter(Boolean);
 }
 
-// Bundle choice → checkout. Prices come from the catalog; the checkout quote recalculates them on the server.
-export function BundlePicker({ template, bundles }) {
+// Bundle choice → checkout and/or WhatsApp, by the service mode set in the admin app (Assisted Order PRD v1.4). Prices
+// come from the catalog; the checkout quote (or the admin, for WhatsApp orders) confirms them.
+export function BundlePicker({ template, bundles, orderSettings }) {
   const [selected, setSelected] = useState(bundles[0]?.id ?? "");
   const [signIn, setSignIn] = useState(null);
   const [cart, setCart] = useState({ busy: false, result: null, error: null });
@@ -85,6 +88,7 @@ export function BundlePicker({ template, bundles }) {
   }
   // Not signed in: sign in or sign up in a dialog first, then continue to the checkout.
   const askSignIn = status === "signed-out";
+  const channels = orderChannels(orderSettings);
   if (!bundles.length) {
     return <p className="notice" role="status">Paket untuk template ini belum tersedia, jadi template belum dapat dibeli.</p>;
   }
@@ -104,11 +108,17 @@ export function BundlePicker({ template, bundles }) {
           </label>
         ))}
       </div>
+      {channels.whatsapp && bundle && (
+        <WhatsAppOrder settings={orderSettings} template={template}
+          bundle={{ id: bundle.id, name: bundle.name, price: bundle.price, durationDays: bundle.durationDays, maxPhotos: bundle.maxPhotos }} />
+      )}
       <div className="bundle-picker__actions">
-        <Link className="button button--forest" href={checkout}
-          onClick={(event) => { if (askSignIn) { event.preventDefault(); setSignIn(checkout); } }}>
-          Beli {bundle?.name ?? "paket"}
-        </Link>
+        {channels.website && (
+          <Link className={`button ${channels.whatsapp ? "button--outline" : "button--forest"}`} href={checkout}
+            onClick={(event) => { if (askSignIn) { event.preventDefault(); setSignIn(checkout); } }}>
+            {channels.whatsapp ? "Beli di website" : `Beli ${bundle?.name ?? "paket"}`}
+          </Link>
+        )}
         <button type="button" className="button button--outline" onClick={addCart} disabled={cart.busy || status === "loading"}>
           <ShoppingBag size={16} aria-hidden="true" /> {cart.busy ? "Menambahkan…" : "Tambahkan ke Keranjang"}
         </button>

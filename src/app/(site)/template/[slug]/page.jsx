@@ -6,7 +6,7 @@ import { ArrowLeft, Check, CirclePlay, PenLine } from "lucide-react";
 import { FavoriteButton } from "@/components/favorite-button";
 import { ShareButton } from "@/components/share-button";
 import { BundlePicker, TemplateDetailGallery } from "@/components/template-detail";
-import { getTemplate } from "@/lib/catalog";
+import { getOrderSettings, getTemplate } from "@/lib/catalog";
 import { absoluteUrl, breadcrumbs, jsonLd, pageMetadata, templateDescription } from "@/lib/seo";
 import { formatPrice, toTemplateCard } from "@/lib/templates";
 import { TemplateDetailSkeleton } from "@/components/skeletons";
@@ -87,6 +87,7 @@ async function TemplateDetails({ params }) {
     );
   }
   if (!detail) notFound();
+  const orderSettings = await getOrderSettings();
   const template = toTemplateCard(detail);
   const features = detail.components.map((name) => componentLabels[name]).filter(Boolean);
 
@@ -121,7 +122,7 @@ async function TemplateDetails({ params }) {
             <Link className="button button--outline" href={`/template/${template.slug}/preview`}><CirclePlay size={18} />Lihat Preview</Link>
             {Array.isArray(detail.fields) && <Link className="button button--outline" href={`/template/${template.slug}/coba`}><PenLine size={18} />Coba Edit</Link>}
           </div>
-          <BundlePicker template={template} bundles={detail.bundles} />
+          <BundlePicker template={template} bundles={detail.bundles} orderSettings={orderSettings} />
         </div>
       </div>
     </>
