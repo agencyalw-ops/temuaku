@@ -137,3 +137,13 @@
 @media (max-width: 360px) {
   .cart-line__actions { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* "Pesan via WhatsApp" (Assisted Order PRD v1.4): template detail, checkout fallback and cart lines. */
+.whatsapp-order { display: grid; gap: 10px; margin-block: 4px 12px; }
+.whatsapp-order__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.whatsapp-order__actions .button { flex: 1 1 auto; justify-content: center; }
+.whatsapp-order__fallback { display: grid; gap: 6px; font-size: .84rem; }
+.whatsapp-order__fallback textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: #fffdf8; font: inherit; font-size: .82rem; }
+.whatsapp-order--compact { margin: 0; gap: 8px; }
+.whatsapp-order--compact .whatsapp-order__actions { display: grid; }
+.cart-line__actions .whatsapp-order { grid-column: 1 / -1; }

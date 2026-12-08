@@ -6,9 +6,11 @@ import { RefreshCw, RotateCcw, ShoppingBag, Trash2, XCircle } from "lucide-react
 import { useState } from "react";
 import { apiFetch, errorMessage, newIdempotencyKey, useApi } from "@/lib/api";
 import { notifyCartChanged } from "@/lib/cart";
+import { orderChannels, useOrderSettings } from "@/lib/order";
 import { formatPrice } from "@/lib/templates";
 import { payOrder } from "./checkout";
 import { MediaImage } from "./media-image";
+import { WhatsAppOrder } from "./whatsapp-order";
 import { ListSkeleton } from "./skeletons";
 
 // Account cart (Cart-first PRD v1.2). Every purchase goes through a cart line and each line is paid on its own. The
@@ -53,12 +55,15 @@ function PaymentActions({ actions, orderId, busy, onRun }) {
   );
 }
 
-function CartLine({ item, busy, onChangeBundle, onRemove, onRun }) {
+// orderSettings: null while loading; the order buttons then wait, so the closed website checkout never flashes.
+function CartLine({ item, busy, orderSettings, onChangeBundle, onRemove, onRun }) {
   const { payment } = item;
   const image = item.template.thumbnailUrl ?? item.template.previewImageUrl;
   const checkout = `/checkout?template=${encodeURIComponent(item.template.slug)}&paket=${encodeURIComponent(item.bundle.id)}&item=${encodeURIComponent(item.id)}`;
   const canEdit = payment.actions.includes("edit") && item.bundleOptions.length > 1;
   const note = paymentNote(payment);
+  const channels = orderSettings ? orderChannels(orderSettings) : { website: false, whatsapp: false };
+  const canOrder = payment.actions.includes("checkout");
   return (
     <li className="cart-line" data-unavailable={!item.available || undefined}>
       <div className="cart-line__media">
@@ -85,8 +90,12 @@ function CartLine({ item, busy, onChangeBundle, onRemove, onRun }) {
         {note && <p className="cart-line__note">{note}{payment.orderId && <> <Link href={`/pesanan/${payment.orderId}`}>Detail pesanan</Link></>}</p>}
       </div>
       <div className="cart-line__actions">
-        {payment.actions.includes("checkout") && (
-          <Link className="button button--forest" href={checkout} aria-disabled={busy || undefined}>
+        {canOrder && channels.whatsapp && (
+          <WhatsAppOrder compact settings={orderSettings} template={item.template}
+            bundle={{ id: item.bundle.id, name: item.bundle.name, price: item.estimatedPrice }} />
+        )}
+        {canOrder && channels.website && (
+          <Link className={`button ${channels.whatsapp ? "button--outline" : "button--forest"}`} href={checkout} aria-disabled={busy || undefined}>
             {payment.lastOutcome ? <><RotateCcw size={16} aria-hidden="true" /> Bayar ulang</> : "Bayar sekarang"}
           </Link>
         )}
@@ -138,6 +147,7 @@ function OtherOrders({ orders, busy, onRun }) {
 export function CartView() {
   const router = useRouter();
   const { data, error, loading, reload } = useApi("cart");
+  const orderSettings = useOrderSettings();
   const [busy, setBusy] = useState(null);
   const [failure, setFailure] = useState(null);
 
@@ -197,7 +207,7 @@ export function CartView() {
         <div className="cart-layout">
           <ul className="cart-list" aria-busy={loading || undefined}>
             {items.map((item) => (
-              <CartLine key={item.id} item={item} busy={busy === item.id} onChangeBundle={changeBundle} onRemove={remove} onRun={payment} />
+              <CartLine key={item.id} item={item} busy={busy === item.id} orderSettings={orderSettings} onChangeBundle={changeBundle} onRemove={remove} onRun={payment} />
             ))}
           </ul>
           <aside className="editor-panel cart-summary" aria-label="Ringkasan keranjang">

@@ -64,3 +64,22 @@ export async function getTemplate(slug) {
 export function demoPreviewUrl(slug) {
   return apiUrl + "/api/catalog/templates/" + encodeURIComponent(slug) + "/preview";
 }
+
+// Assisted Order PRD v1.4: how the site takes orders. The backend enforces the mode; this only decides which buttons
+// to show. An unreachable or older backend reads as ADMIN_ASSISTED (the WhatsApp route still works), and that
+// fallback is not cached.
+async function readOrderSettings() {
+  "use cache";
+  cacheLife("minutes");
+  const body = await read("order-settings");
+  if (!body?.data) throw new CatalogUnavailable("Pengaturan pemesanan tidak tersedia.");
+  return body.data;
+}
+
+export async function getOrderSettings() {
+  try {
+    return await readOrderSettings();
+  } catch {
+    return { serviceMode: "ADMIN_ASSISTED", whatsappNumber: null, whatsappDigits: null };
+  }
+}
