@@ -22,6 +22,14 @@ const nextConfig: NextConfig = {
   redirects() {
     return [{ source: "/keranjang", destination: "/dashboard?view=cart", permanent: false }];
   },
+  // Published invitations live at temuaku.com/{slug} and are rendered by the backend. Fallback rewrites only apply
+  // when no page of this site matches, so every site route (and its 404) keeps working; the backend answers unknown
+  // slugs with its own noindex "invitation unavailable" page.
+  async rewrites() {
+    const backend = (process.env.NEXT_PUBLIC_API_URL ?? "").replace(/\/+$/, "");
+    if (!/^https?:\/\//.test(backend)) return [];
+    return { beforeFiles: [], afterFiles: [], fallback: [{ source: "/:slug([a-z0-9][a-z0-9-]{0,79})", destination: backend + "/:slug" }] };
+  },
   turbopack: {
     rules: {
       "*.css": {
