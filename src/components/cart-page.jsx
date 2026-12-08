@@ -6,7 +6,8 @@ import { RefreshCw, RotateCcw, ShoppingBag, Trash2, XCircle } from "lucide-react
 import { useState } from "react";
 import { apiFetch, errorMessage, newIdempotencyKey, useApi } from "@/lib/api";
 import { notifyCartChanged } from "@/lib/cart";
-import { orderChannels, useOrderSettings } from "@/lib/order";
+import { orderChannels } from "@/lib/order";
+import { useOrderSettings } from "@/lib/use-order-settings";
 import { formatPrice } from "@/lib/templates";
 import { payOrder } from "./checkout";
 import { MediaImage } from "./media-image";
