@@ -68,7 +68,7 @@ function CartLine({ item, busy, orderSettings, onChangeBundle, onRemove, onRun }
   return (
     <li className="cart-line" data-unavailable={!item.available || undefined}>
       <div className="cart-line__media">
-        {image ? <MediaImage src={image} alt="" fill sizes="96px" unoptimized /> : <ShoppingBag size={26} aria-hidden="true" />}
+        {image ? <MediaImage src={image} alt="" /> : <ShoppingBag size={26} aria-hidden="true" />}
       </div>
       <div className="cart-line__body">
         {item.available

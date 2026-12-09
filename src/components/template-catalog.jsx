@@ -31,12 +31,15 @@ function SortSelect({ sort, setSort, className = "" }) {
   );
 }
 
-function TemplateCard({ template }) {
+// The first card is the catalog's LCP image on phones and desktops; the first row is visible on first paint.
+const cardPriority = (index) => (index === 0 ? "high" : index < 4 ? "eager" : undefined);
+
+function TemplateCard({ template, priority }) {
   const url = `/template/${template.slug}`;
   return (
     <article className="template-card">
       <div className="template-card__media">
-        <Link className="template-card__art-link" href={url} aria-label={`Detail ${template.name}`}><InvitationCard template={template} /></Link>
+        <Link className="template-card__art-link" href={url} aria-label={`Detail ${template.name}`}><InvitationCard template={template} priority={priority} /></Link>
         <FavoriteButton template={template} />
       </div>
       <div className="template-card__info">
@@ -184,7 +187,7 @@ export function TemplateCatalog({ templates, meta, categories, filters, onlyFavo
                   {pages > 1 && !onlyFavorites && <span>Halaman {filters.page} dari {pages}</span>}
                 </div>
                 {shown.length > 0 ? (
-                  <div className="template-grid">{shown.map((template) => <TemplateCard key={template.slug} template={template} />)}</div>
+                  <div className="template-grid">{shown.map((template, index) => <TemplateCard key={template.slug} template={template} priority={cardPriority(index)} />)}</div>
                 ) : onlyFavorites ? (
                   <div className="empty-state">
                     <p>Belum ada template favorit.</p>

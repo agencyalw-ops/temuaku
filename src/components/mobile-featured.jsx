@@ -35,7 +35,7 @@ function MobileFeaturedCard({ item }) {
   return (
     <li className="mobile-featured-card">
       <Link className="mobile-featured-card__thumb" href={href} tabIndex={-1} aria-hidden="true">
-        {item.thumbnailUrl && <MediaImage src={item.thumbnailUrl} alt="" fill sizes="92px" unoptimized />}
+        {item.thumbnailUrl && <MediaImage src={item.thumbnailUrl} alt="" />}
       </Link>
       <div className="mobile-featured-card__body">
         <h3><Link href={href}>{item.name}</Link></h3>

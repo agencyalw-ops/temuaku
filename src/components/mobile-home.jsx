@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { ArrowRight, CirclePlay, Eye, Palette, PencilLine, Save } from "lucide-react";
 import { CollectionSection, EmotionalStatement, FinalCTA, HowItWorks } from "./landing-sections";
 import { MobileFeaturedSection, MobileFeaturedSkeleton } from "./mobile-featured";
+import { blankImage } from "@/lib/demo-assets";
 
 const benefits = [
   { label: "Pilihan desain", icon: Palette },
@@ -15,7 +16,12 @@ export function MobileHome() {
   return (
     <div className="mobile-home">
       <section className="mobile-hero" aria-labelledby="mobile-hero-title">
-        <div className="mobile-hero__photo" role="img" aria-label="Pasangan pengantin di taman" />
+        {/* The LCP image of the mobile home (Performance PRD v2.0 §11.1): an <img> in the server HTML with high fetch
+            priority instead of a CSS background found late. Desktop gets a 1×1 source and never downloads it. */}
+        <picture className="mobile-hero__photo">
+          <source media="(min-width: 768px)" srcSet={blankImage} />
+          <img src="/images/mobile-wedding-couple.webp" alt="Pasangan pengantin di taman" width={960} height={640} fetchPriority="high" decoding="async" />
+        </picture>
         <div className="shell mobile-hero__copy">
           <p className="eyebrow">Undangan pernikahan digital</p>
           <h1 id="mobile-hero-title">Rayakan Cinta Kalian dengan <em>Undangan Digital</em></h1>

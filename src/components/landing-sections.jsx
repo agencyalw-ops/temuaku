@@ -1,10 +1,9 @@
-import Image from "next/image";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { Globe2, LayoutTemplate, PenLine } from "lucide-react";
 import { getCollection } from "@/lib/catalog";
-import { DEMO_WEDDING_IMAGE } from "@/lib/demo-assets";
+import { DEMO_WEDDING_IMAGE, blankImage } from "@/lib/demo-assets";
 import { toTemplateCard } from "@/lib/templates";
 import { CoverflowGallery } from "./coverflow-gallery";
 import { HeroMotion, Reveal } from "./editorial-motion";
@@ -13,7 +12,11 @@ import { Wordmark } from "./site-navigation";
 export function WeddingHero() {
   return (
     <HeroMotion>
-      <Image src={DEMO_WEDDING_IMAGE.src} alt={DEMO_WEDDING_IMAGE.alt} fill preload unoptimized />
+      {/* Desktop LCP image, high priority; phones (hidden desktop tree) get a 1×1 source and skip the download. */}
+      <picture>
+        <source media="(max-width: 767px)" srcSet={blankImage} />
+        <img src={DEMO_WEDDING_IMAGE.src} alt={DEMO_WEDDING_IMAGE.alt} width={1920} height={720} fetchPriority="high" decoding="async" className="wedding-hero__img" />
+      </picture>
     </HeroMotion>
   );
 }

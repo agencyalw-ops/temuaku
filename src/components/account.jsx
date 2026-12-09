@@ -6,8 +6,8 @@ import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Eye, EyeOff, LockKeyhole, Mail, Phone, UserRound, X } from "lucide-react";
 import { apiFetch } from "@/lib/api";
-import { supabaseKey, supabaseUrl } from "@/lib/config";
-import { appOrigin, getSupabase, safeNext, useSession } from "@/lib/supabase";
+import { authConfigured, supabaseKey, supabaseUrl } from "@/lib/config";
+import { appOrigin, loadSupabase, safeNext, useSession } from "@/lib/supabase";
 import { checkEmail, normalizePhone } from "@/lib/validation";
 
 // Shown instead of private pages when nobody is signed in: the sign-in card itself, so the visitor stays on this page.
@@ -34,7 +34,7 @@ export async function signOut(scope = "local") {
   } catch {
     // The local session is still discarded below.
   }
-  await getSupabase()?.auth.signOut({ scope: "local" });
+  await (await loadSupabase().catch(() => null))?.auth.signOut({ scope: "local" });
 }
 
 const authErrors = {
@@ -85,7 +85,6 @@ export function AuthPanel({ mode, next: target, onModeChange, intro, navigate = 
   const [suggestion, setSuggestion] = useState(null);
   const [acceptedEmail, setAcceptedEmail] = useState("");
   const text = copy[mode];
-  const supabase = getSupabase();
   const left = useRef(false);
   // Leaves once, whether the sign-in finished here or the session arrived from another tab.
   const go = useCallback((href) => {
@@ -130,12 +129,13 @@ export function AuthPanel({ mode, next: target, onModeChange, intro, navigate = 
 
   async function submit(event) {
     event.preventDefault();
-    if (!supabase || busy || !validate()) return;
+    if (!authConfigured || busy || !validate()) return;
     setBusy(true);
     setNotice("");
     const email = form.email.trim();
     const callback = `${appOrigin()}/auth/callback?next=${encodeURIComponent(next)}`;
     try {
+      const supabase = await loadSupabase();
       let result;
       if (mode === "login") result = await supabase.auth.signInWithPassword({ email, password: form.password });
       if (mode === "register") {
@@ -169,12 +169,19 @@ export function AuthPanel({ mode, next: target, onModeChange, intro, navigate = 
   }
 
   async function google() {
-    if (!supabase || busy) return;
+    if (!authConfigured || busy) return;
     setBusy(true);
     setNotice("");
+    const loading = loadSupabase();
     // A provider that is not enabled in Supabase would leave the visitor on a raw JSON error page: ask first.
     const enabled = await fetch(`${supabaseUrl}/auth/v1/settings`, { headers: { apikey: supabaseKey } })
       .then((response) => (response.ok ? response.json() : null)).then((settings) => settings?.external?.google ?? true, () => true);
+    const supabase = await loading.catch(() => null);
+    if (!supabase) {
+      setNotice("Layanan akun tidak dapat dihubungi. Coba lagi.");
+      setBusy(false);
+      return;
+    }
     if (!enabled) {
       setNotice(`${mode === "register" ? "Daftar" : "Masuk"} dengan Google belum tersedia. Gunakan email dan kata sandi untuk sementara.`);
       setBusy(false);
@@ -260,7 +267,7 @@ export function AuthPanel({ mode, next: target, onModeChange, intro, navigate = 
 export function AuthForm({ mode }) {
   const next = safeNext(useSearchParams().get("next"));
   const { status } = useSession();
-  if (!getSupabase()) return <SignInRequired />;
+  if (!authConfigured) return <SignInRequired />;
   if (mode === "reset" && status === "signed-out") {
     return <main className="shell text-page auth-page"><h1 className="serif-heading">{copy.reset.title}</h1><p>Tautan reset sudah tidak berlaku. <Link href="/lupa-sandi">Minta tautan baru</Link>.</p></main>;
   }

@@ -32,7 +32,7 @@ export function TemplateDetailGallery({ template, images = [] }) {
         ))}
       </div>
       <div className="detail-gallery__stage">
-        {active === "cover" && <InvitationCard template={template} />}
+        {active === "cover" && <InvitationCard template={template} priority="high" sizes="(max-width: 767px) 70vw, 420px" />}
         {active === "event" && (
           <div className={`invitation-art invitation-art--event motif-${template.motif}`}>
             <div className="invitation-art__frame" />
@@ -41,7 +41,7 @@ export function TemplateDetailGallery({ template, images = [] }) {
         )}
         {active === "photo" && photo && (
           <div className="invitation-art detail-gallery__photo">
-            <MediaImage src={photo.url} alt={`Contoh desain ${template.name}`} fill unoptimized />
+            <MediaImage src={photo.url} alt={`Contoh desain ${template.name}`} />
           </div>
         )}
         <div className="detail-gallery__favorite"><FavoriteButton template={template} /></div>

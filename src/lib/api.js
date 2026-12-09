@@ -4,7 +4,7 @@
 // server's code, safe message and field map so forms can show them next to the right input.
 import { useCallback, useEffect, useState } from "react";
 import { apiUrl } from "./config";
-import { getSupabase, useSession } from "./supabase";
+import { currentAccessToken, useSession } from "./supabase";
 
 export class ApiError extends Error {
   constructor(status, code, message, fields, requestId) {
@@ -21,12 +21,8 @@ export function newIdempotencyKey(prefix = "web") {
   return `${prefix}-${crypto.randomUUID()}`;
 }
 
-async function accessToken() {
-  const supabase = getSupabase();
-  if (!supabase) return null;
-  const { data } = await supabase.auth.getSession();
-  return data.session?.access_token ?? null;
-}
+// Loads supabase-js only when a session may exist (see lib/supabase.js).
+const accessToken = currentAccessToken;
 
 export async function apiFetch(path, { method = "GET", body, idempotencyKey, signal } = {}) {
   if (!apiUrl) throw new ApiError(0, "NOT_CONFIGURED", "Layanan belum dikonfigurasi.");
