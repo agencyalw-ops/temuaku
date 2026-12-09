@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 import { ApiError, apiFetch, errorMessage, newIdempotencyKey } from "@/lib/api";
 import { formatBytes, formatPrice } from "@/lib/templates";
 import { openSnapPopup } from "@/lib/snap";
-import { getSupabase, useSession } from "@/lib/supabase";
+import { loadSupabase, useSession } from "@/lib/supabase";
 import { InvitationCard } from "./invitation-card";
 import { SignInRequired } from "./account";
 
@@ -45,8 +45,12 @@ export function VerificationNotice({ email }) {
   const [state, setState] = useState("");
   async function resend() {
     setState("sending");
-    const { error } = await getSupabase().auth.resend({ type: "signup", email });
-    setState(error ? "failed" : "sent");
+    try {
+      const { error } = await (await loadSupabase()).auth.resend({ type: "signup", email });
+      setState(error ? "failed" : "sent");
+    } catch {
+      setState("failed");
+    }
   }
   return (
     <div className="notice-box" role="status">

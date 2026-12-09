@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { ArrowLeft, ArrowRight } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { InvitationCard } from "./invitation-card";
 
 function CoverflowControls({ index, total, template, goTo, move }) {
@@ -31,7 +31,8 @@ function CoverflowControls({ index, total, template, goTo, move }) {
 export function CoverflowGallery({ templates, showSample = false }) {
   const total = templates.length;
   const half = Math.floor(total / 2);
-  const [slide, setSlide] = useState({ current: 0, previous: 0 });
+  const [slide, setSlide] = useState({ current: 0, previous: 0, near: [0] });
+  const [settled, setSettled] = useState(false);
   const gesture = useRef(null);
   const lastSwipe = useRef(0);
   const active = templates[slide.current];
@@ -43,9 +44,27 @@ export function CoverflowGallery({ templates, showSample = false }) {
   function updateSlide(nextSlide) {
     setSlide((currentSlide) => {
       const next = nextSlide(currentSlide.current);
-      return next === currentSlide.current ? currentSlide : { current: next, previous: currentSlide.current };
+      return next === currentSlide.current ? currentSlide
+        : { current: next, previous: currentSlide.current, near: [...new Set([...currentSlide.near, next])] };
     });
   }
+
+  // Image scheduling (Performance PRD v2.0 §11.3): the active card and its two neighbours load with the page; the
+  // other four wait until the page has loaded and the browser is idle, so they never compete with the LCP image.
+  // Every card stays in the DOM and navigable; a far card shows its placeholder until then.
+  useEffect(() => {
+    let idle = 0;
+    const settle = () => {
+      idle = "requestIdleCallback" in window ? window.requestIdleCallback(() => setSettled(true), { timeout: 3000 }) : window.setTimeout(() => setSettled(true), 1);
+    };
+    if (document.readyState === "complete") settle();
+    else window.addEventListener("load", settle, { once: true });
+    return () => {
+      window.removeEventListener("load", settle);
+      if ("cancelIdleCallback" in window) window.cancelIdleCallback(idle);
+      window.clearTimeout(idle);
+    };
+  }, []);
 
   function move(delta) {
     updateSlide((current) => (current + delta + total) % total);
@@ -90,6 +109,7 @@ export function CoverflowGallery({ templates, showSample = false }) {
             const position = relativePosition(index, slide.current);
             const distance = Math.abs(position);
             const wraps = Math.abs(position - relativePosition(index, slide.previous)) > half;
+            const nearOnce = slide.near.some((visited) => Math.abs(relativePosition(index, visited)) <= 1);
             return (
               <button
                 key={template.slug} type="button" className="coverflow-card" data-position={position}
@@ -100,7 +120,7 @@ export function CoverflowGallery({ templates, showSample = false }) {
                   if (event.detail === 0 || Date.now() - lastSwipe.current > 400) goTo(index);
                 }}
               >
-                <InvitationCard template={template} collection={!showSample} />
+                <InvitationCard template={template} collection={!showSample} defer={!settled && !nearOnce} sizes="(max-width: 767px) 45vw, 300px" />
               </button>
             );
           })}

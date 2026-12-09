@@ -22,7 +22,7 @@ export function toTemplateCard(item) {
   return {
     id: item.id, slug: item.slug, name: item.name, description: item.description ?? "",
     category: item.category?.name ?? "", categorySlug: item.category?.slug ?? "", occasion: item.category?.name || "Wedding",
-    price: item.startingPrice ?? null, thumbnailUrl: item.thumbnailUrl ?? null, previewImageUrl: item.previewImageUrl ?? null,
+    price: item.startingPrice ?? null, thumbnailUrl: item.thumbnailUrl ?? null, previewImageUrl: item.previewImageUrl ?? null, previewImageSrcSet: item.previewImageSrcSet ?? null,
     couple: sampleCouple, date: null, motif: motifFor(item.slug),
   };
 }
