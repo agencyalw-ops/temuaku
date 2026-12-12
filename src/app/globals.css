@@ -296,6 +296,14 @@ address.footer-contact { font-style: normal; }
   .skeleton-controls { display: none; }
 }
 
+/* Hubungi admin lewat WhatsApp: tombol mengambang di setiap halaman, "Hubungi Admin" di toolbar layar template. */
+.whatsapp-float { position: fixed; z-index: 9; right: max(20px, env(safe-area-inset-right, 0px)); bottom: max(20px, env(safe-area-inset-bottom, 0px)); display: inline-flex; align-items: center; gap: 9px; min-height: 56px; padding: 0 22px 0 18px; border-radius: 999px; background: #1a7f4b; color: #fff; font-size: .95rem; font-weight: 700; text-decoration: none; box-shadow: 0 12px 26px -12px #10494dcc; transition: transform .2s ease, background-color .2s ease; }
+.whatsapp-float:hover { background: #146b3e; transform: translateY(-2px); }
+.contact-admin { display: inline-flex; flex-shrink: 0; align-items: center; gap: 7px; min-height: 40px; padding: 0 15px; border-radius: 999px; background: #1a7f4b; color: #fff; font-size: .86rem; font-weight: 700; white-space: nowrap; text-decoration: none; }
+.contact-admin:hover { background: #146b3e; }
+.whatsapp-float:focus-visible, .contact-admin:focus-visible { outline: 3px solid var(--burnt-orange); outline-offset: 3px; }
+.editor-header .contact-admin { min-height: 44px; border-radius: 7px; }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
   .skeleton::after, .media-shimmer::after { animation: none; display: none; }

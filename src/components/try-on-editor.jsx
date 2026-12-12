@@ -9,6 +9,7 @@ import {
   readTryOnValues, saveTryOnValues, tryOnLimits,
 } from "@/lib/try-on";
 import { FieldInput, labelOf, mediaFieldTypes } from "./editor-fields";
+import { ContactAdminButton } from "./whatsapp-contact";
 
 const groups = [
   { id: "content", label: "Isian", icon: PenLine },
@@ -229,6 +230,7 @@ export function TryOnEditor({ template, fields }) {
               </>
             )}
             <Link className="button button--forest" href={`/template/${slug}#paket`}><ShoppingBag size={16} aria-hidden="true" /> Pilih Paket</Link>
+            <ContactAdminButton slug={slug} />
           </div>
         </header>
         {!fullView && <div className="editor-view-switch" role="group" aria-label="Tampilan editor">

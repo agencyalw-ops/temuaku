@@ -2,6 +2,7 @@ import localFont from "next/font/local";
 import "./globals.css";
 import "./mobile.css";
 import { MobileBottomNav } from "@/components/mobile-bottom-nav";
+import { FloatingWhatsApp } from "@/components/whatsapp-contact";
 import { defaultImage, indexable, siteDescription, siteTitle, siteUrl } from "@/lib/seo";
 import { LoginDialogHost } from "@/components/account";
 
@@ -42,7 +43,7 @@ export const metadata = {
 export default function RootLayout({ children }) {
   return (
     <html lang="id" data-scroll-behavior="smooth" className={`${anton.variable} ${playfair.variable} ${jakarta.variable} antialiased`}>
-      <body>{children}<MobileBottomNav /><LoginDialogHost /></body>
+      <body>{children}<FloatingWhatsApp /><MobileBottomNav /><LoginDialogHost /></body>
     </html>
   );
 }
