@@ -5,6 +5,7 @@ import { ArrowLeft, RefreshCw } from "lucide-react";
 import { useEffect, useState } from "react";
 import { apiFetch, errorMessage } from "@/lib/api";
 import { ShareButton } from "./share-button";
+import { ContactAdminButton } from "./whatsapp-contact";
 import { SignInRequired } from "./account";
 import { useSession } from "@/lib/supabase";
 
@@ -24,6 +25,7 @@ export function TemplateDemoPreview({ template, src }) {
         <div className="preview-toolbar__share">
           <ShareButton title={template.name} href={`${detail}/preview`} />
         </div>
+        <ContactAdminButton slug={template.slug} />
       </header>
       <iframe className="preview-frame" src={src} title={`Preview ${template.name}`} sandbox="allow-scripts allow-same-origin allow-popups" />
     </main>
