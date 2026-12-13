@@ -92,7 +92,21 @@ export function HomeCatalog({ templates, categories, unavailable = false }) {
 }
 
 // Full catalog: search, category and sort live in the URL and are applied by the backend.
-export function TemplateCatalog({ templates, meta, categories, filters, onlyFavorites = false, showFilters = false, unavailable = false }) {
+// What the search understood (server-side, src/lib/search-query.mjs): a spelling suggestion, a region or category
+// recognised in the query, or a query made only of general words, so an empty-looking search still explains itself.
+function SearchNote({ note, hrefFor }) {
+  if (!note) return null;
+  return (
+    <div className="catalog-search-note">
+      {note.suggestion && <p>Maksud Anda: <Link href={hrefFor({ q: note.suggestion })} scroll={false}>{note.suggestion}</Link>?</p>}
+      {note.category && <p>Menampilkan kategori {note.category}.</p>}
+      {note.generic && !note.category && <p>Menampilkan semua template.</p>}
+      {note.region && <p>Temuaku melayani pemesanan online untuk acara di {note.region} dan seluruh Indonesia. <Link href="/wilayah">Lihat wilayah layanan</Link></p>}
+    </div>
+  );
+}
+
+export function TemplateCatalog({ templates, meta, categories, filters, onlyFavorites = false, showFilters = false, unavailable = false, searchNote = null }) {
   const router = useRouter();
   const pathname = usePathname();
   const [pending, startTransition] = useTransition();
@@ -186,6 +200,7 @@ export function TemplateCatalog({ templates, meta, categories, filters, onlyFavo
                   <span role="status">{pending ? "Memuat…" : `${onlyFavorites ? shown.length : meta?.total ?? shown.length} template`}</span>
                   {pages > 1 && !onlyFavorites && <span>Halaman {filters.page} dari {pages}</span>}
                 </div>
+                {!onlyFavorites && <SearchNote note={searchNote} hrefFor={hrefFor} />}
                 {shown.length > 0 ? (
                   <div className="template-grid">{shown.map((template, index) => <TemplateCard key={template.slug} template={template} priority={cardPriority(index)} />)}</div>
                 ) : onlyFavorites ? (

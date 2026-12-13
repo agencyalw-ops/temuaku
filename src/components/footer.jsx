@@ -16,6 +16,7 @@ export function Footer() {
             <Link href="/tentang#cara-kerja">Cara Kerja</Link>
             <Link href="/tentang">Tentang Kami</Link>
             <Link href="/faq">FAQ</Link>
+            <Link href="/wilayah">Wilayah Layanan</Link>
             <Link href="/tentang#kontak">Kontak</Link>
           </nav>
           <address className="footer-contact">

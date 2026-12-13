@@ -1,0 +1,64 @@
+{
+  "rows": 304317,
+  "uniquePhrases": 292357,
+  "byVariant": {
+    "national": 175,
+    "province": 5434,
+    "local": 294008,
+    "typo": 4650,
+    "alias": 50
+  },
+  "byCluster": {
+    "Core": 62850,
+    "Commercial": 64948,
+    "Design": 87990,
+    "Feature": 48185,
+    "English": 20950,
+    "Brand": 14,
+    "Informational": 18,
+    "Self-service": 14666,
+    "Typo": 4626,
+    "Alias": 70
+  },
+  "byTarget": {
+    "/": 73,
+    "/template": 76,
+    "/faq": 26,
+    "/wilayah": 299492,
+    "(research only)": 4650
+  },
+  "locations": {
+    "national": 179,
+    "province": 5434,
+    "regency": 298684,
+    "ambiguous": 20,
+    "unknown": 0
+  },
+  "regenciesCovered": 514,
+  "provincesCovered": 38,
+  "duplicates": 2,
+  "invalid": 0,
+  "typoCheck": {
+    "rows": 4650,
+    "mappedToIntended": 4649,
+    "unresolved": [
+      "temuaku undagan -> temuaku undangan (expected temuaku)"
+    ]
+  },
+  "unknownLocationSamples": [],
+  "seeds": 175,
+  "wilayahRows": 514,
+  "pages": {
+    "publishedLocal": 0,
+    "draftLocal": 2
+  },
+  "registry": {
+    "source": "https://github.com/prodhokter/dataset-wilayah-indonesia/tree/master/clean",
+    "sha256": "bdeee43006fc510c0a392df06a9d63f80c707b09d7e3af2ba12552673ffe32a5",
+    "provinces": 38,
+    "regencies": 514,
+    "kabupaten": 416,
+    "kota": 98
+  },
+  "note": "Synthetic research candidates; no measured search volume. Keyword count is not a page count or an index count."
+}

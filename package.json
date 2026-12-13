@@ -6,7 +6,10 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test": "node --test tests/*.test.mjs",
+    "seo:wilayah": "node scripts/seo/build-wilayah.mjs",
+    "seo:keywords": "node scripts/seo/keyword-dataset.mjs"
   },
   "dependencies": {
     "@fontsource-variable/playfair-display": "^5.3.0",
