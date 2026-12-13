@@ -1,6 +1,7 @@
 import { connection } from "next/server";
 import { getTemplates } from "@/lib/catalog";
 import { absoluteUrl } from "@/lib/seo";
+import { visibleLocalPages } from "@/lib/wilayah.mjs";
 
 // sitemap.xml (SEO PRD P0): the public pages and every published template, nothing private (no account pages, no
 // customer invitations). Built per request from the catalog cache (a few minutes), so a template published or
@@ -28,6 +29,9 @@ export default async function sitemap() {
     { url: absoluteUrl("/template"), ...(latest && { lastModified: latest }) },
     { url: absoluteUrl("/tentang") },
     { url: absoluteUrl("/faq") },
+    { url: absoluteUrl("/wilayah") },
+    // Local pages that passed review only (drafts are 404 in production).
+    ...visibleLocalPages({ includeDrafts: false }).map((page) => ({ url: absoluteUrl(page.path), ...(page.reviewedAt && { lastModified: page.reviewedAt }) })),
     ...templates.map((item) => ({
       url: absoluteUrl(`/template/${item.slug}`),
       ...(item.publishedAt && { lastModified: item.publishedAt }),

@@ -4,6 +4,8 @@ import { TemplateCatalog } from "@/components/template-catalog";
 import { getCategories, getTemplates } from "@/lib/catalog";
 import { pageMetadata } from "@/lib/seo";
 import { sortOptions, toTemplateCard } from "@/lib/templates";
+import { interpretSearch } from "@/lib/search-query.mjs";
+import { registry } from "@/lib/wilayah.mjs";
 import { TemplateGridSkeleton } from "@/components/skeletons";
 
 // Plain catalog pages are indexable with a self-canonical URL (page 2+ included); search, filter, sort and favourites
@@ -46,14 +48,30 @@ async function CatalogResults({ searchParams }) {
   const props = { filters, onlyFavorites, showFilters: filter === "1" };
   let loaded = null;
   try {
+    // A search is interpreted first (typos, region names, general words such as "undangan nikah"); the words left
+    // over go to the backend, which matches them in template names and descriptions.
+    let search = filters.q;
+    let category = filters.kategori;
+    let searchNote = null;
+    if (filters.q && !onlyFavorites) {
+      const [names, categoryList] = await Promise.all([getTemplates({ limit: 50, sort: "name" }), getCategories()]);
+      const vocabulary = [...names.data.map((item) => item.name), ...categoryList.flatMap((item) => [item.name, item.slug])];
+      const meaning = interpretSearch(filters.q, { vocabulary, categories: categoryList.map((item) => item.slug), registry });
+      search = meaning.search;
+      if (!category && meaning.category) category = meaning.category;
+      const categoryName = !filters.kategori && meaning.category ? categoryList.find((item) => item.slug === meaning.category)?.name : null;
+      if (meaning.suggestion || meaning.regionLabel || meaning.generic || categoryName) {
+        searchNote = { suggestion: meaning.suggestion, region: meaning.regionLabel, generic: meaning.generic, category: categoryName ?? null };
+      }
+    }
     // Favorites are stored in this browser only, so that view loads the first 50 templates and filters them locally.
     const [list, categories] = await Promise.all([
       getTemplates(onlyFavorites
         ? { limit: 50, sort: "name" }
-        : { page: filters.page, limit: pageSize, search: filters.q, category: filters.kategori, sort: filters.sort }),
+        : { page: filters.page, limit: pageSize, search, category, sort: filters.sort }),
       getCategories(),
     ]);
-    loaded = { templates: list.data.map(toTemplateCard), meta: list.meta, categories };
+    loaded = { templates: list.data.map(toTemplateCard), meta: list.meta, categories, searchNote };
   } catch {
     // Shown as "unavailable" below; never replaced by mock data.
   }
