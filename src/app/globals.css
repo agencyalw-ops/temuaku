@@ -285,6 +285,8 @@ address.footer-contact { font-style: normal; }
 .skeleton--field { height: 46px; width: min(100%, 520px); border-radius: 100px; }
 .skeleton--chip { height: 42px; border-radius: 100px; }
 .skeleton--control { width: 62px; height: 64px; border-radius: 7px; }
+/* As tall as the screen, so the footer below never shows and then jumps away when the detail streams in (CLS). */
+.detail-skeleton { min-height: 100svh; }
 .skeleton-toolbar { display: grid; gap: 14px; margin-bottom: 24px; }
 .skeleton-toolbar__chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .template-card .skeleton--bar { margin-block: 2px; }

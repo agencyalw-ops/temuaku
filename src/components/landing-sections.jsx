@@ -25,7 +25,9 @@ export function EditorialStatement() {
   return (
     <section className="editorial-statement">
       <div className="shell editorial-statement__layout">
-        <h1 className="display editorial-title">Rayakan Momen<span>Spesialmu.</span></h1>
+        {/* The page's one <h1> is the hero title in MobileHome (the tree crawlers index first, mobile-first); this
+            desktop title is the same visual heading for screen readers without a second <h1> in the HTML. */}
+        <p className="display editorial-title" role="heading" aria-level={1}>Rayakan Momen<span>Spesialmu.</span></p>
         <div className="editorial-statement__copy">
           <p>Undangan bukan sekadar informasi. Ini tentang bagaimana sebuah cerita dimulai.</p>
           <Link href="#collection" className="button button--forest">Explore</Link>

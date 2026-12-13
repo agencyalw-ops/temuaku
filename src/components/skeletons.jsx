@@ -46,7 +46,7 @@ export function TemplateGridSkeleton({ count = 8, label = "Memuat template…", 
 
 export function TemplateDetailSkeleton() {
   return (
-    <div role="status">
+    <div role="status" className="detail-skeleton">
       <span className="sr-only">Menyiapkan detail template…</span>
       <div className="detail-layout" aria-hidden="true">
         <div className="detail-gallery">

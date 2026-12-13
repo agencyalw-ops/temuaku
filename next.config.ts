@@ -3,6 +3,10 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
+  // Crawlers listed here get the page metadata (title, canonical, robots) in <head> before the body streams, and a
+  // real 404 status for unknown templates. Next's default list (HTML-limited bots) plus Googlebot and the AI search
+  // crawlers; ordinary browsers keep streamed metadata.
+  htmlLimitedBots: /[\w-]+-Google|Google-[\w-]+|Googlebot|Chrome-Lighthouse|Slurp|DuckDuckBot|baiduspider|yandex|sogou|bitlybot|tumblr|vkShare|quora link preview|redditbot|ia_archiver|Bingbot|BingPreview|applebot|facebookexternalhit|facebookcatalog|Twitterbot|LinkedInBot|Slackbot|Discordbot|WhatsApp|SkypeUriPreview|Yeti|googleweblight|OAI-SearchBot|ChatGPT-User|PerplexityBot|Claude-SearchBot|Claude-User/i,
   partialPrefetching: true,
   reactCompiler: true,
   experimental: {
