@@ -18,21 +18,24 @@ const componentLabels = {
 
 // Title "Name – Undangan Pernikahan Style | Temuaku"; the description is the catalog text when it says more than the
 // name, otherwise it is built from the visible facts (style, features, price). The share card uses the thumbnail.
+// An unknown slug calls notFound() here: crawlers get the metadata before the response starts (htmlLimitedBots in
+// next.config.ts), so they receive a real 404 status; browsers get the streamed noindex 404 page.
 export async function generateMetadata({ params }) {
+  let detail;
   try {
-    const detail = await getTemplate((await params).slug);
-    if (!detail) return { title: "Template tidak ditemukan", robots: { index: false, follow: true } };
-    const style = detail.category?.name ? ` ${detail.category.name}` : "";
-    const image = detail.thumbnailUrl ?? detail.previewImageUrl ?? detail.images?.[0]?.url;
-    return pageMetadata({
-      title: `${detail.name} – Undangan Pernikahan${style}`,
-      description: templateDescription(detail),
-      path: `/template/${detail.slug}`,
-      ...(image && { image: { url: image, alt: `Desain undangan ${detail.name}` } }),
-    });
+    detail = await getTemplate((await params).slug);
   } catch {
     return { title: "Template", robots: { index: false, follow: true } };
   }
+  if (!detail) notFound();
+  const style = detail.category?.name ? ` ${detail.category.name}` : "";
+  const image = detail.thumbnailUrl ?? detail.previewImageUrl ?? detail.images?.[0]?.url;
+  return pageMetadata({
+    title: `${detail.name} – Undangan Pernikahan${style}`,
+    description: templateDescription(detail),
+    path: `/template/${detail.slug}`,
+    ...(image && { image: { url: image, alt: `Desain undangan ${detail.name}` } }),
+  });
 }
 
 // Product with one Offer per bundle at its real price (IDR); no ratings or reviews (there are none).

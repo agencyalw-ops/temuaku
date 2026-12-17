@@ -1,0 +1,64 @@
+{
+  "rows": 304319,
+  "bands": {
+    "A (80-100)": 212,
+    "B (60-79)": 173964,
+    "C (40-59)": 122762,
+    "D (20-39)": 2729,
+    "E (1-19)": 4652
+  },
+  "averageByCluster": {
+    "Core": {
+      "rows": 62850,
+      "average": 65,
+      "max": 91
+    },
+    "Commercial": {
+      "rows": 64948,
+      "average": 70,
+      "max": 97
+    },
+    "Design": {
+      "rows": 87990,
+      "average": 59,
+      "max": 91
+    },
+    "Feature": {
+      "rows": 48185,
+      "average": 53,
+      "max": 80
+    },
+    "English": {
+      "rows": 20950,
+      "average": 40,
+      "max": 67
+    },
+    "Brand": {
+      "rows": 16,
+      "average": 60,
+      "max": 92
+    },
+    "Informational": {
+      "rows": 18,
+      "average": 67,
+      "max": 76
+    },
+    "Self-service": {
+      "rows": 14666,
+      "average": 53,
+      "max": 76
+    },
+    "Typo": {
+      "rows": 4626,
+      "average": 10,
+      "max": 10
+    },
+    "Alias": {
+      "rows": 70,
+      "average": 48,
+      "max": 66
+    }
+  },
+  "catalogWords": 45,
+  "note": "Priority estimate from intent, product fit, reach, page readiness and phrase shape. No measured search volume; replace with Search Console data when available."
+}

@@ -4,8 +4,8 @@ import { breadcrumbs, jsonLd, pageMetadata } from "@/lib/seo";
 import { registry, visibleLocalPages } from "@/lib/wilayah.mjs";
 
 export const metadata = pageMetadata({
-  title: "Wilayah Layanan – Undangan Pernikahan Digital untuk Seluruh Indonesia",
-  description: "Temuaku melayani undangan pernikahan digital secara online untuk acara di 38 provinsi dan 514 kabupaten/kota di Indonesia. Pilih desain, isi detail acara, lalu bagikan link undangan.",
+  title: "Wilayah Layanan Undangan Digital Seluruh Indonesia",
+  description: "Temuaku melayani undangan pernikahan digital secara online untuk acara di 38 provinsi dan 514 kabupaten/kota. Pilih desain, isi detail, lalu bagikan link undangan.",
   path: "/wilayah",
 });
 
