@@ -10,7 +10,8 @@
     "test": "node --test tests/*.test.mjs",
     "seo:wilayah": "node scripts/seo/build-wilayah.mjs",
     "seo:keywords": "node scripts/seo/keyword-dataset.mjs",
-    "seo:score": "node scripts/seo/score-keywords.mjs"
+    "seo:score": "node scripts/seo/score-keywords.mjs",
+    "seo:audit": "node scripts/seo/indexing-audit.mjs"
   },
   "dependencies": {
     "@fontsource-variable/playfair-display": "^5.3.0",
