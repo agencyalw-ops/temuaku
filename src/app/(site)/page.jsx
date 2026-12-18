@@ -13,7 +13,10 @@ export const metadata = pageMetadata({ absoluteTitle: siteTitle, description: si
 
 const homeJsonLd = [
   companyJsonLd,
-  { "@context": "https://schema.org", "@type": "WebSite", name: "Temuaku", url: siteUrl + "/", inLanguage: "id-ID", description: siteDescription },
+  {
+    "@context": "https://schema.org", "@type": "WebSite", "@id": `${siteUrl}/#website`, name: "Temuaku", url: siteUrl + "/",
+    inLanguage: "id-ID", description: siteDescription, publisher: { "@id": companyJsonLd["@id"] },
+  },
 ];
 
 async function LatestTemplates() {

@@ -19,8 +19,12 @@ export const companyAddress = `${company.address.locality}, ${company.address.ci
 export const companyJsonLd = {
   "@context": "https://schema.org",
   "@type": "Organization",
+  // Stable id so WebSite.publisher and other pages point at the same entity (SEO PRD v4.1 FR-10). No sameAs until
+  // the owner confirms the official social accounts.
+  "@id": `${company.url}/#organization`,
   name: company.name,
   url: company.url,
+  logo: `${company.url}/icon.svg`,
   email: company.email,
   telephone: company.phoneE164,
   address: {

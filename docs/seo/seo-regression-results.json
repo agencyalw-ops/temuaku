@@ -1,0 +1,25 @@
+{
+  "base": "https://temuaku.com",
+  "crawledAt": "2026-12-17T18:26:24.024Z",
+  "urls": 90,
+  "capped": false,
+  "sitemap": {
+    "urls": 30
+  },
+  "categories": {
+    "noindex": 58,
+    "indexable": 32
+  },
+  "noindexByRoute": {
+    "account": 5,
+    "catalog-variant": 1,
+    "legal-placeholder": 2,
+    "template-preview": 50
+  },
+  "checks": {
+    "P0": 0,
+    "P1": 0
+  },
+  "findings": [],
+  "note": "Technical eligibility only. Search Console categories, Google-selected canonical and indexing decisions are external and not measured here."
+}
